@@ -38,6 +38,7 @@ window.movieEditor = (() => {
     el("publishForm").hidden = true;
     el("publishResults").replaceChildren();
     el("publishMessage").textContent = "";
+    for (const id of ["publishTitle", "publishBody", "publishPlaylist"]) el(id).value = "";
   }
   function clear() {
     generation++;
@@ -320,8 +321,55 @@ window.movieEditor = (() => {
     if (order) return trackPublish(order, g);
     lockPublish(false);
     el("publishButton").textContent = "Godkjenn og publiser";
-    if (!el("publishTitle").value) el("publishTitle").value = job.title || "";
+    if (!el("publishTitle").value) {
+      const f = await forslag(job).catch(() => ({ title: job.title || "", body: "" }));
+      if (g !== generation || el("publishTitle").value) return;
+      el("publishTitle").value = f.title;
+      el("publishBody").value = f.body;
+      if (f.playlist) el("publishPlaylist").value = f.playlist;
+    }
     if (!el("publishAt").value) el("publishAt").value = forslagTid();
+  }
+  // Forslag til tittel, beskrivelse og spilleliste. Ali endrer fritt før han godkjenner.
+  // Den daglige oppgaven skriver smarte forslag i video_ideas; ellers lages et enkelt utkast her.
+  const serieNavn = [
+    "Hva hadde du valgt?",
+    "Hva om?",
+    "Kunne du overlevd?",
+    "Mysteriet ingen har løst",
+    "Dagen alt forandret seg",
+    "Visste du dette?",
+  ];
+  const emneknagger = {
+    Historie: "#historie #fakta #norge",
+    Vitenskap: "#vitenskap #fakta #hvaom",
+    Mysterier: "#mysterier #historie #fakta",
+  };
+  async function forslag(job) {
+    const [script] = await rest("scripts?id=eq." + job.script_id + "&select=video_id,narration");
+    if (!script) return { title: job.title || "", body: "" };
+    const [[video], kilder] = await Promise.all([
+      rest("video_ideas?id=eq." + script.video_id + "&select=*"),
+      rest("sources?video_id=eq." + script.video_id + "&select=url,notes&limit=3"),
+    ]);
+    const tittel = video?.title || job.title || "";
+    const serie = serieNavn.find((n) => tittel.startsWith(n + ":")) || "";
+    const playlist = video?.publish_playlist || serie;
+    if (video?.publish_title) return { title: video.publish_title, body: video.publish_body || "", playlist };
+    // Utkast: idéens hook i vanlig setningsform, to første setninger og kildene.
+    let t = serie ? tittel.slice(serie.length + 1).trim() : tittel;
+    if (t === t.toUpperCase()) t = t.toLowerCase().replace(/(^|[.?!]\s+)(\p{L})/gu, (_, a, b) => a + b.toUpperCase());
+    const setninger = (script.narration.match(/[^.?!]+[.?!]/g) || []).slice(0, 2).join(" ").trim();
+    const ab = /skriv a eller b/i.test(script.narration);
+    const body = [
+      setninger,
+      ab ? "Hva hadde du valgt? Skriv A eller B i kommentarene." : "Hva tror du? Skriv det i kommentarene.",
+      kilder.length ? "Kilder: " + kilder.map((k) => k.notes || k.url).join(", ") : "",
+      emneknagger[video?.topic] || "#fakta #vissteduat #norge",
+    ]
+      .filter(Boolean)
+      .join("\n\n");
+    return { title: t.slice(0, 100), body: body.slice(0, 2200), playlist };
   }
   // Forslag: neste dag kl. 18 (Ali velger selv; feltet kan endres fritt).
   function forslagTid() {
