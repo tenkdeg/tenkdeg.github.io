@@ -214,3 +214,6 @@ body {
   padding-left: 20px;
   line-height: 1.6;
 }
+#publishResults a {
+  color: #ffbe00;
+}
