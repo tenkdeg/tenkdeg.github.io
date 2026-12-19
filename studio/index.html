@@ -179,7 +179,7 @@
         line-height: 1.5;
       }
     </style>
-    <link rel="stylesheet" href="editor.css" />
+    <link rel="stylesheet" href="editor.css?v=954a59270a" />
   </head>
   <body>
     <main>
@@ -677,11 +677,13 @@
           for (const [id, v] of Object.entries({ ideas, production, review, published }))
             el(id).textContent = v;
           // Kostnader (faste abonnementer + registrerte kostnader og Martin-kreditter).
-          await window.studioContent?.kostnader(request).catch(() => {});
+          try {
+            await window.studioContent?.kostnader?.(request);
+          } catch {}
           el("message").textContent = "Data oppdatert";
           if (contentEpoch !== e) {
             contentEpoch = e;
-            window.studioContent?.vis(request);
+            window.studioContent?.vis?.(request);
           }
         } catch {
           if (e === epoch) {
@@ -1452,8 +1454,8 @@
         }
       };
     </script>
-    <script src="editor.js"></script>
-    <script src="serier.js"></script>
+    <script src="editor.js?v=954a59270a"></script>
+    <script src="serier.js?v=954a59270a"></script>
     <script>
       restore();
     </script>

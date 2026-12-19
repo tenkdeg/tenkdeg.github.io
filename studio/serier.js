@@ -348,11 +348,15 @@ window.studioContent = (() => {
       if (!s) return v;
       return del === 'utfall-flest-stemmer' ? s.navn + ' – utfall 1' : del === 'utfall-andre' ? s.navn + ' – utfall 2' : s.navn;
     };
+    // De neste 7 dagene i rekkefølge fra i dag, med dato og serien som gjelder akkurat den datoen.
     const uke = tag('section');
-    for (const [dag, k] of Object.entries(dagNavn)) {
-      const v = data.ukeplan[dag];
+    for (const d of dager(7)) {
+      const dag = ukedager[d.getDay()],
+        v = data.ukeplan[dag];
       const a = tag('article');
-      a.append(tag('strong', k), tag('small', Array.isArray(v) ? v.map(navnFor).join(' / ') : navnFor(v)));
+      const gjelder = Array.isArray(v) ? v[ukenummer(d) % 2] : v;
+      a.append(tag('strong', dagNavn[dag] + ' ' + d.getDate() + '.' + (d.getMonth() + 1) + '.'), tag('small', navnFor(gjelder)));
+      if (Array.isArray(v)) a.append(tag('small', ' (uka etter: ' + navnFor(v[(ukenummer(d) + 1) % 2]) + ')'));
       uke.append(a);
     }
     $('seriesWeek').replaceChildren(tag('h3', 'Ukeplan'), uke, tag('p', data.ukeplan.merknad));
