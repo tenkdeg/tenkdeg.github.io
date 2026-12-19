@@ -215,6 +215,7 @@ window.movieEditor = (() => {
       "publishTitle",
       "publishBody",
       "publishPlaylist",
+      "publishAt",
       "publishButton",
     ])
       el(id).disabled = locked;
@@ -243,7 +244,7 @@ window.movieEditor = (() => {
             ? r.lenke
               ? "publisert "
               : "sendt til Buffer "
-            : "lagt i køen ",
+            : "planlagt ",
         );
         if (r.lenke && /^https:\/\//.test(r.lenke)) {
           const a = document.createElement("a");
@@ -267,13 +268,22 @@ window.movieEditor = (() => {
     el("publishPlaylist").value = order.playlist || "";
     for (const b of kanalBokser()) b.checked = order.channels.includes(b.value);
     document.querySelector(
-      '[name="publishWhen"][value="' +
-        (order.share_now ? "now" : "queue") +
-        '"]',
+      '[name="publishWhen"][value="' + (order.share_now ? "now" : "time") + '"]',
     ).checked = true;
+    el("publishAtLabel").hidden = order.share_now;
+    if (order.publish_at) {
+      const d = new Date(order.publish_at),
+        p = (n) => String(n).padStart(2, "0");
+      el("publishAt").value =
+        d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + "T" + p(d.getHours()) + ":" + p(d.getMinutes());
+    }
     lockPublish(true);
     el("publishButton").textContent =
-      order.status === "done" ? "Publisert" : "Godkjent";
+      order.status === "done"
+        ? order.share_now
+          ? "Publisert"
+          : "Planlagt"
+        : "Godkjent";
     renderPublish(order);
     if (["queued", "running"].includes(order.status))
       publishTimer = setTimeout(async () => {
@@ -311,7 +321,21 @@ window.movieEditor = (() => {
     lockPublish(false);
     el("publishButton").textContent = "Godkjenn og publiser";
     if (!el("publishTitle").value) el("publishTitle").value = job.title || "";
+    if (!el("publishAt").value) el("publishAt").value = forslagTid();
   }
+  // Forslag: neste dag kl. 18 (Ali velger selv; feltet kan endres fritt).
+  function forslagTid() {
+    const d = new Date();
+    d.setDate(d.getDate() + 1);
+    d.setHours(18, 0, 0, 0);
+    const p = (n) => String(n).padStart(2, "0");
+    return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + "T18:00";
+  }
+  for (const r of document.querySelectorAll('[name="publishWhen"]'))
+    r.addEventListener("change", () => {
+      el("publishAtLabel").hidden =
+        document.querySelector('[name="publishWhen"]:checked').value === "now";
+    });
   el("publishForm").onsubmit = async (e) => {
     e.preventDefault();
     const g = generation,
@@ -324,13 +348,23 @@ window.movieEditor = (() => {
       body = el("publishBody").value.trim(),
       playlist = el("publishPlaylist").value || null,
       shareNow =
-        document.querySelector('[name="publishWhen"]:checked').value === "now";
+        document.querySelector('[name="publishWhen"]:checked').value === "now",
+      publishAt = shareNow ? null : new Date(el("publishAt").value);
+    if (!shareNow && !(publishAt > new Date(Date.now() + 5 * 60e3)))
+      return (el("publishMessage").textContent =
+        "Velg et tidspunkt minst 5 minutter fram i tid.");
     if (!title) return (el("publishMessage").textContent = "Skriv en tittel.");
     if (!channels.length)
       return (el("publishMessage").textContent = "Velg minst én kanal.");
     if (
       !confirm(
-        (shareNow ? "Publisere NÅ" : "Legge i Buffer-køen") +
+        (shareNow
+          ? "Publisere NÅ"
+          : "Publisere " +
+            publishAt.toLocaleString("nb-NO", {
+              dateStyle: "full",
+              timeStyle: "short",
+            })) +
           " til " +
           channels.map((t) => kanalNavn[t]).join(", ") +
           "?\n\nTittel: " +
@@ -355,6 +389,7 @@ window.movieEditor = (() => {
           channels,
           playlist,
           share_now: shareNow,
+          publish_at: publishAt ? publishAt.toISOString() : null,
         }),
       });
       if (g !== generation) return;

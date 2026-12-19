@@ -75,27 +75,64 @@
       nav a {
         color: #ffbe00;
       }
-      .topbar {
-        display: flex;
-        justify-content: space-between;
-        gap: 12px;
-      }
-      .topbar button {
-        margin: 8px 0;
-      }
+      /* Fast meny til venstre, alltid synlig. På mobil: en rad øverst. */
       #menu {
+        position: fixed;
+        top: 0;
+        left: 0;
+        bottom: 0;
+        width: 210px;
+        box-sizing: border-box;
+        margin: 0;
+        padding: 24px 12px;
         flex-direction: column;
-        gap: 0;
-        background: #15364c;
-        border-radius: 12px;
-        padding: 6px 0;
+        flex-wrap: nowrap;
+        gap: 2px;
+        background: #0b2c46;
+        border-right: 1px solid #15364c;
+        overflow-y: auto;
+        z-index: 10;
       }
       #menu a {
-        padding: 12px 18px;
+        padding: 11px 14px;
+        border-radius: 8px;
         text-decoration: none;
       }
+      #menu a:hover {
+        background: #15364c;
+      }
       #menu a[aria-current="page"] {
-        background: #0b2c46;
+        background: #15364c;
+        box-shadow: inset 3px 0 0 #ffbe00;
+      }
+      #menu #logout {
+        margin-top: auto;
+      }
+      body.inne main {
+        margin-left: 210px;
+      }
+      @media (max-width: 760px) {
+        #menu {
+          position: sticky;
+          bottom: auto;
+          width: auto;
+          flex-direction: row;
+          flex-wrap: wrap;
+          padding: 8px;
+          margin: 0 0 16px;
+          border-right: 0;
+          border-bottom: 1px solid #15364c;
+        }
+        #menu a {
+          padding: 8px 10px;
+        }
+        #menu #logout {
+          margin: 0 0 0 auto;
+          padding: 6px 10px;
+        }
+        body.inne main {
+          margin-left: auto;
+        }
       }
       [hidden] {
         display: none !important;
@@ -129,6 +166,18 @@
       .manus textarea {
         min-height: 220px;
         margin: 8px 0 4px;
+      }
+      .ide h4 button.tittel {
+        all: unset;
+        cursor: pointer;
+        font: inherit;
+        color: inherit;
+        text-decoration: underline;
+        text-decoration-color: #ffbe00;
+        text-underline-offset: 4px;
+      }
+      .ide h4 button.tittel:focus-visible {
+        outline: 2px solid #ffbe00;
       }
       .manus a {
         color: #ffbe00;
@@ -179,7 +228,7 @@
         line-height: 1.5;
       }
     </style>
-    <link rel="stylesheet" href="editor.css?v=954a59270a" />
+    <link rel="stylesheet" href="editor.css?v=1a50597c91" />
   </head>
   <body>
     <main>
@@ -206,11 +255,7 @@
       </form>
       <p id="message" role="status" aria-live="polite"></p>
       <div id="dashboard" hidden>
-        <div class="topbar">
-          <button type="button" id="menuButton" class="secondary" aria-expanded="false" aria-controls="menu">☰ Meny</button>
-          <button id="logout" class="secondary">Logg ut</button>
-        </div>
-        <nav id="menu" hidden>
+        <nav id="menu" aria-label="Meny">
           <a href="#hjem" data-view="hjem">Hjem</a>
           <a href="#planlegg" data-view="planlegg">Planlegg og idéer</a>
           <a href="#videoer" data-view="videoer">Videoer</a>
@@ -218,6 +263,7 @@
           <a href="#kanaler" data-view="kanaler">Kanaler og systemer</a>
           <a href="#beslutninger" data-view="beslutninger">Beslutninger</a>
           <a href="#kostnader" data-view="kostnader">Kostnader</a>
+          <button id="logout" class="secondary">Logg ut</button>
         </nav>
 
         <div class="view" data-view="hjem">
@@ -261,12 +307,12 @@
         <div class="view" data-view="planlegg" hidden>
           <h2 id="series">Planlegg og idéer</h2>
           <ol class="forklaring">
-            <li>Trykk 👍 på idéer du liker. 👎 tar bort idéen og viser neste.</li>
-            <li>Jeg skriver manus til idéene du har likt hver morgen kl. 07. Les, rett og trykk «Godkjenn manus».</li>
+            <li>Trykk på navnet til en idé for å lese manuset. Rett det du vil.</li>
+            <li>Trykk «👍 Lik og godkjenn manus» hvis du vil ha den. 👎 tar bort idéen og viser neste.</li>
             <li>Velg en likt idé på en dag i planen. Trykk «Fjern» for å bytte.</li>
             <li>Når manuset er godkjent, trykker du «Lag video» på dagen.</li>
           </ol>
-          <p>Nye idéer kommer hver morgen kl. 07, både mine egne og idéer inspirert av videoer som går godt akkurat nå.</p>
+          <p>Nye idéer med ferdig manus kommer hver morgen kl. 07, både mine egne og idéer inspirert av videoer som går godt akkurat nå.</p>
           <h3>De neste 14 dagene</h3>
           <div id="planDays"></div>
           <h3>Likte idéer</h3>
@@ -543,14 +589,17 @@
             >
             <div class="choices" role="radiogroup" aria-label="Når">
               <label
-                ><input type="radio" name="publishWhen" value="now" checked />
-                Publiser nå</label
+                ><input type="radio" name="publishWhen" value="time" checked />
+                Velg dato og klokkeslett</label
               >
               <label
-                ><input type="radio" name="publishWhen" value="queue" /> Legg i
-                Buffer-køen</label
+                ><input type="radio" name="publishWhen" value="now" />
+                Publiser nå</label
               >
             </div>
+            <label id="publishAtLabel"
+              >Publiseres (norsk tid)<input type="datetime-local" id="publishAt"
+            /></label>
             <button id="publishButton">Godkjenn og publiser</button>
             <p id="publishMessage" role="status" aria-live="polite"></p>
             <ul id="publishResults"></ul>
@@ -644,6 +693,7 @@
         el("ideaList").replaceChildren();
         el("ideaMessage").textContent = "";
         el("dashboard").hidden = true;
+        document.body.classList.remove("inne");
         el("login").hidden = false;
         for (const id of [
           "ideas",
@@ -715,6 +765,7 @@
           epoch++;
           el("login").hidden = true;
           el("dashboard").hidden = false;
+          document.body.classList.add("inne");
           await load();
           if (token) await safeList();
         } catch {
@@ -962,7 +1013,7 @@
           n +
           " ord · ca. " +
           seconds +
-          " sekunder (135 ord/min). Mål: 60–90 sek.";
+          " sekunder (135 ord/min). Mål: 95–120 sek.";
         return seconds;
       }
       el("narration").oninput = () => {
@@ -1223,6 +1274,7 @@
           el("remember").checked = true;
           el("login").hidden = true;
           el("dashboard").hidden = false;
+          document.body.classList.add("inne");
           await load();
           if (token) await safeList();
         } catch {
@@ -1454,8 +1506,8 @@
         }
       };
     </script>
-    <script src="editor.js?v=954a59270a"></script>
-    <script src="serier.js?v=954a59270a"></script>
+    <script src="editor.js?v=1a50597c91"></script>
+    <script src="serier.js?v=1a50597c91"></script>
     <script>
       restore();
     </script>
