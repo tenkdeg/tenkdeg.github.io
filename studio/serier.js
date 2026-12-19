@@ -251,7 +251,15 @@ window.studioContent = (() => {
       const [rad] = await req('/rest/v1/video_ideas', {
         method: 'POST',
         headers: { Prefer: 'return=representation' },
-        body: JSON.stringify({ title: tittel, topic: tema[s.id] || 'Fakta', hook: ide.hook, ending: (s.slutt.match(/«[^»]+»/) || [s.slutt])[0] }),
+        body: JSON.stringify({
+          title: tittel,
+          topic: tema[s.id] || 'Fakta',
+          hook: ide.hook,
+          ending: (s.slutt.match(/«[^»]+»/) || [s.slutt])[0],
+          publish_title: m.publish_title || null,
+          publish_body: m.publish_body || null,
+          publish_playlist: s.navn,
+        }),
       }).then((r) => r.json());
       id = rad.id;
       await req('/rest/v1/scripts', {
