@@ -197,7 +197,9 @@ window.studioContent = (() => {
     const bestilt = kand.filter((x) => publisert[x.id]).sort((x, y) => new Date(publisert[x.id].publish_at || 0) - new Date(publisert[y.id].publish_at || 0));
     const egen = u.nr === 1 ? bestilt[0] : bestilt[1] || (bestilt.length === 1 ? kand.find((x) => x !== bestilt[0]) : null);
     if (egen && publisert[egen.id]) {
-      a.append(tag('p', 'Utfall ' + (egen.utfall_side || '') + ': ' + navnPa(egen)), pubStatus(egen.id));
+      const rad = tag('div', null, 'stem');
+      rad.append(knapp('Åpne video', () => window.studioOpenWork?.({ id: egen.id, title: egen.title }), ''));
+      a.append(tag('p', 'Utfall ' + (egen.utfall_side || '') + ': ' + navnPa(egen)), pubStatus(egen.id), rad);
       return a;
     }
     if (egen) {
