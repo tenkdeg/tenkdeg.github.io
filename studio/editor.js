@@ -1,7 +1,7 @@
 "use strict";
-// Videomotoren i panelet. Jobbene ligger i Supabase (studio_jobs), og en Edge Function
-// starter GitHub Actions-workflowen «studio-job» som lager MP4-en og legger den i en
-// privat lagringsbøtte. Ingenting her bruker Netlify.
+// Videodelen i panelet. «Bestill video» legger en bestilling i studio_bestilling, og
+// Claude-oppgaven lager videoen og legger den inn som en ferdig rad i studio_jobs med
+// filen i den private lagringsbøtta. Panelet kan ikke selv starte noen videoproduksjon.
 window.movieEditor = (() => {
   const bucket = "studio";
   let publishTimer,
@@ -26,7 +26,6 @@ window.movieEditor = (() => {
       info?.approved && !isDirty() ? "Manus godkjent" : "Godkjenn manus";
     el("makeMovie").disabled =
       locked || !info?.approved || ["ko", "arbeider"].includes(info?.bestilling?.status);
-    el("silentMovie").disabled = locked || !info?.approved;
     el("progress").hidden = !value;
   }
   function release() {
@@ -114,10 +113,11 @@ window.movieEditor = (() => {
             "&decision=eq.approved&select=id&limit=1",
         ),
         rest("scenes?script_id=eq." + scriptId + "&select=id&limit=201"),
+        // Bare ferdige videoer vises. Feilede eller stengte jobber skjules.
         rest(
           "studio_jobs?script_id=eq." +
             scriptId +
-            "&order=created_at.desc&limit=1",
+            "&status=eq.done&order=created_at.desc&limit=1",
         ),
       ]);
       const bestillinger = await rest(
@@ -137,7 +137,9 @@ window.movieEditor = (() => {
       busy(false);
       dirty();
       info.bestilling = bestillinger[0] || null;
-      if (jobs[0]) await track(jobs[0], g);
+      // En bestilling som pågår vises foran en eldre ferdig video av samme manus.
+      const pagar = ["ko", "arbeider"].includes(info.bestilling?.status);
+      if (jobs[0] && !pagar) await track(jobs[0], g);
       else visBestilling();
     } catch (e) {
       error(e, g);
@@ -764,57 +766,6 @@ window.movieEditor = (() => {
         err.message || "Kunne ikke starte publiseringen.";
     }
   };
-  async function start(mode) {
-    const g = generation;
-    if (!info?.approved) return;
-    if (isDirty()) {
-      message("Manuset er endret. Lagre det før du lager video.");
-      return;
-    }
-    if (
-      mode === "martin" &&
-      !confirm(
-        "Lag tale med Martin for " +
-          info.characters +
-          " tegn? Dette kan bruke stemmekreditter (ingenting brukes hvis talen allerede finnes).",
-      )
-    )
-      return;
-    release();
-    busy(true);
-    message("Starter produksjon …");
-    el("progress").value = 0;
-    el("retryMovie").hidden = true;
-    try {
-      let job;
-      try {
-        [job] = await rest("studio_jobs", {
-          method: "POST",
-          headers: { Prefer: "return=representation" },
-          body: JSON.stringify({
-            script_id: info.scriptId,
-            mode,
-            confirm_credits: mode === "martin",
-          }),
-        });
-      } catch (e) {
-        // Bare én video lages om gangen.
-        const [current] = await rest(
-          "studio_jobs?status=in.(queued,running)&limit=1",
-        );
-        if (!current) throw e;
-        if (current.script_id !== info.scriptId)
-          throw Error("En annen video lages nå. Vent til den er ferdig.");
-        job = current;
-      }
-      if (g !== generation) return;
-      if (job.status === "queued")
-        job = { ...job, ...(await engine("dispatch", job.id)) };
-      await track(job, g);
-    } catch (e) {
-      error(e, g);
-    }
-  }
   el("approveScript").onclick = async () => {
     if (!info || isDirty() || info.approved) return;
     const g = generation;
@@ -888,7 +839,6 @@ window.movieEditor = (() => {
     }
   }
   el("makeMovie").onclick = () => bestill();
-  el("silentMovie").onclick = () => start("preview");
   el("creativeBrief").onclick = async () => {
     if (!info) return;
     if (isDirty()) {

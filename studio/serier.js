@@ -242,7 +242,7 @@ window.studioContent = (() => {
         rad = tag('div', null, 'stem');
       a.append(tag('p', valgt.hook), (m?.video_id && pubStatus(m.video_id)) || manusStatus(key));
       if (s && m?.status === 'godkjent')
-        rad.append(knapp(m.video_id ? 'Åpne video' : 'Lag video', () => lagVideo(s, valgt).catch(() => alert('Kunne ikke lage videoen. Prøv igjen.')), ''));
+        rad.append(knapp(m.video_id ? 'Åpne video' : 'Bestill video', () => lagVideo(s, valgt).catch(() => alert('Kunne ikke lage videoen. Prøv igjen.')), ''));
       else if (m) rad.append(knapp('Les manus', () => lesManus(key), ''));
       if (!(m?.video_id && publisert[m.video_id]))
         rad.append(
@@ -463,7 +463,7 @@ window.studioContent = (() => {
       a.append(manusStatus(key));
       const m = manus[key];
       if (m?.status === 'godkjent')
-        rad.append(knapp(m.video_id ? 'Åpne video' : 'Lag video', () => lagVideo(s, ide).catch(() => alert('Kunne ikke lage videoen. Prøv igjen.')), ''));
+        rad.append(knapp(m.video_id ? 'Åpne video' : 'Bestill video', () => lagVideo(s, ide).catch(() => alert('Kunne ikke lage videoen. Prøv igjen.')), ''));
       if (m) rad.append(knapp(apen === key ? 'Skjul manus' : 'Les manus', () => ((apen = apen === key ? null : key), tegnIdeer())));
       if (!m?.video_id) rad.append(knapp('Angre 👍', () => angre(key).catch(feil)));
       a.append(rad);
