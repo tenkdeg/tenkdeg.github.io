@@ -1,6 +1,7 @@
-// Faste programmer: viser seriemaler, ukeplan og idébank fra Supabase (studio_content, bare etter innlogging).
-// «Bruk som idé» fyller ut idéskjemaet. Ingenting lagres før brukeren trykker «Lagre utkast».
-// Innholdet hentes etter innlogging, slik at det ikke ligger åpent på GitHub Pages.
+'use strict';
+// Meny, planlegging, idéer med 👍/👎, merkevare, kanaler, beslutninger og kostnader.
+// Alt innhold hentes fra Supabase etter innlogging (studio_content, studio_plan,
+// studio_idea_feedback, studio_costs, cost_logs), slik at ingenting ligger åpent på GitHub Pages.
 window.studioContent = (() => {
   const $ = (id) => document.getElementById(id);
   const tag = (name, text, cls) => {
@@ -9,169 +10,338 @@ window.studioContent = (() => {
     if (cls) n.className = cls;
     return n;
   };
-  const dager = {
-    mandag: "Man",
-    tirsdag: "Tir",
-    onsdag: "Ons",
-    torsdag: "Tor",
-    fredag: "Fre",
-    lordag: "Lør",
-    sondag: "Søn",
+  const knapp = (text, onclick, cls = 'secondary') => {
+    const b = tag('button', text, cls);
+    b.type = 'button';
+    b.onclick = onclick;
+    return b;
   };
-  const tema = {
-    valg: "Historie",
-    "hva-om": "Vitenskap",
-    overlevd: "Historie",
-    mysterium: "Mysterier",
-    dagen: "Historie",
-    "visste-du": "Fakta",
-  };
-
-  function bruk(serie, ide) {
-    const form = $("ideaForm");
-    if (!form) return;
-    form.reset();
-    $("ideaTitle").value = serie.navn + ": " + ide.hook;
-    $("topic").value = tema[serie.id] || "Fakta";
-    const deler = [ide.hook];
-    if (ide.a) deler.push("A: " + ide.a, "B: " + ide.b);
-    if (ide.fakta) deler.push("Fakta: " + ide.fakta);
-    $("hook").value = deler.join("\n");
-    $("ending").value = (serie.slutt.match(/«[^»]+»/) || [serie.slutt])[0];
-    $("formTitle").textContent = "Ny videoidé fra idébanken";
-    form.scrollIntoView();
-  }
-
-  function navnFor(serier, id) {
-    const [hoved, del] = id.split(":");
-    const s = serier.find((x) => x.id === hoved);
-    if (!s) return id;
-    if (del === "utfall-flest-stemmer") return s.navn + " – utfall 1";
-    if (del === "utfall-andre") return s.navn + " – utfall 2";
-    return s.navn;
-  }
-
-  async function hent(request) {
-    const rows = await request("/rest/v1/studio_content?select=key,data").then(
-      (r) => r.json(),
-    );
-    return Object.fromEntries(rows.map((r) => [r.key, r.data]));
-  }
-  async function vis(request) {
-    let innhold;
-    try {
-      innhold = await hent(request);
-      if (!innhold.serier || !innhold.idebank || !innhold.studio) throw Error();
-    } catch {
-      $("seriesList").textContent = "Kunne ikke laste seriene.";
-      $("studioBrand").textContent = "Kunne ikke laste merkevaredata.";
-      return;
-    }
-    studio(innhold.studio);
-    const data = innhold.serier,
-      ideer = innhold.idebank;
-    const uke = tag("section");
-    for (const [dag, kort] of Object.entries(dager)) {
-      const verdi = data.ukeplan[dag];
-      const tekst = Array.isArray(verdi)
-        ? verdi.map((v) => navnFor(data.serier, v)).join(" / ")
-        : navnFor(data.serier, verdi);
-      const a = tag("article");
-      a.append(tag("strong", kort), tag("small", tekst));
-      uke.append(a);
-    }
-    $("seriesWeek").replaceChildren(
-      tag("h3", "Ukeplan"),
-      uke,
-      tag("p", data.ukeplan.merknad),
-    );
-
-    const liste = [];
-    for (const s of data.serier) {
-      const d = tag("details");
-      const andel = Math.round((data.fordeling[s.id] || 0) * 100);
-      d.append(
-        tag(
-          "summary",
-          `${s.navn} · ${andel} % · ${s.deler === 1 ? "1 video" : s.deler + " videoer"}`,
-        ),
-      );
-      d.append(
-        tag("p", "Hook: " + s.hook),
-        tag("p", "Slutt: " + s.slutt),
-        tag("p", "Grafikk: " + s.grafikk.join(", ")),
-        tag("p", "Merking: " + s.merking),
-      );
-      for (const ide of ideer.filter((x) => x.serie === s.id)) {
-        const a = tag("article");
-        a.append(tag("h3", ide.nr + ". " + ide.hook));
-        if (ide.a) a.append(tag("p", "A: " + ide.a + " · B: " + ide.b));
-        if (ide.variant) a.append(tag("p", "Variant: " + ide.variant));
-        a.append(tag("p", ide.fakta));
-        const b = tag("button", "Bruk som idé");
-        b.type = "button";
-        b.onclick = () => bruk(s, ide);
-        a.append(b);
-        d.append(a);
-      }
-      liste.push(d);
-    }
-    $("seriesList").replaceChildren(...liste);
-  }
-
-  // Merkevare, figur, videoer, kanaler og beslutninger.
   const tabell = (rader, hode) => {
-    const t = tag("table");
+    const t = tag('table');
     if (hode) {
-      const tr = tag("tr");
-      hode.forEach((h) => tr.append(tag("th", h)));
+      const tr = tag('tr');
+      hode.forEach((h) => tr.append(tag('th', h)));
       t.append(tr);
     }
     for (const r of rader) {
-      const tr = tag("tr");
-      r.forEach((c) => tr.append(tag("td", c)));
+      const tr = tag('tr');
+      r.forEach((c) => tr.append(tag('td', c)));
       t.append(tr);
     }
     return t;
   };
+  const tema = { valg: 'Historie', 'hva-om': 'Vitenskap', overlevd: 'Historie', mysterium: 'Mysterier', dagen: 'Historie', 'visste-du': 'Fakta' };
+  const ukedager = ['sondag', 'mandag', 'tirsdag', 'onsdag', 'torsdag', 'fredag', 'lordag'];
+  const kort = ['søn', 'man', 'tir', 'ons', 'tor', 'fre', 'lør'];
+  const VIS_PER_SERIE = 3;
+
+  let req = null,
+    data = null,
+    ideer = [],
+    stemmer = {},
+    plan = {};
+  const nokkel = (i) => i.serie + ':' + i.nr;
+  const serie = (id) => data.serier.find((s) => s.id === id);
+  const ideFor = (key) => ideer.find((i) => nokkel(i) === key);
+
+  // ---------- Meny ----------
+  function visSide(navn) {
+    if (!document.querySelector('.view[data-view="' + navn + '"]')) navn = 'hjem';
+    for (const v of document.querySelectorAll('.view')) v.hidden = v.dataset.view !== navn;
+    for (const a of document.querySelectorAll('#menu a')) a.toggleAttribute('aria-current', a.dataset.view === navn);
+    if (a11yMenu()) lukkMeny();
+    window.scrollTo(0, 0);
+  }
+  const a11yMenu = () => !$('menu').hidden;
+  function lukkMeny() {
+    $('menu').hidden = true;
+    $('menuButton').setAttribute('aria-expanded', 'false');
+  }
+  $('menuButton').onclick = () => {
+    const apen = $('menu').hidden;
+    $('menu').hidden = !apen;
+    $('menuButton').setAttribute('aria-expanded', String(apen));
+  };
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest('a[data-view]');
+    if (!a) return;
+    e.preventDefault();
+    history.replaceState(null, '', '#' + a.dataset.view);
+    visSide(a.dataset.view);
+  });
+  visSide(location.hash.slice(1) || 'hjem');
+
+  // ---------- Bruk en idé: fyll ut skjemaet på forsiden ----------
+  function bruk(s, ide) {
+    const form = $('ideaForm');
+    if (!form) return;
+    form.reset();
+    $('ideaTitle').value = s.navn + ': ' + ide.hook;
+    $('topic').value = tema[s.id] || 'Fakta';
+    const deler = [ide.hook];
+    if (ide.a) deler.push('A: ' + ide.a, 'B: ' + ide.b);
+    if (ide.fakta) deler.push('Fakta: ' + ide.fakta);
+    $('hook').value = deler.join('\n');
+    $('ending').value = (s.slutt.match(/«[^»]+»/) || [s.slutt])[0];
+    $('formTitle').textContent = 'Ny videoidé fra planen. Trykk «Lagre utkast».';
+    visSide('hjem');
+    history.replaceState(null, '', '#hjem');
+    form.scrollIntoView();
+  }
+
+  // ---------- Plan ----------
+  const isoDag = (d) => d.toISOString().slice(0, 10);
+  function ukenummer(d) {
+    const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+    t.setUTCDate(t.getUTCDate() + 4 - (t.getUTCDay() || 7));
+    return Math.ceil(((t - new Date(Date.UTC(t.getUTCFullYear(), 0, 1))) / 864e5 + 1) / 7);
+  }
+  // Hvilken serie hører til denne dagen ifølge ukeplanen (helg veksler annenhver uke).
+  function dagensSerie(d) {
+    let v = data.ukeplan[ukedager[d.getDay()]];
+    if (Array.isArray(v)) v = v[ukenummer(d) % 2];
+    const [id, del] = v.split(':');
+    return { id, utfall: del === 'utfall-flest-stemmer' ? 1 : del === 'utfall-andre' ? 2 : 0 };
+  }
+  function dager(antall) {
+    const ut = [],
+      d = new Date();
+    d.setHours(12, 0, 0, 0);
+    for (let i = 0; i < antall; i++, d.setDate(d.getDate() + 1)) ut.push(new Date(d));
+    return ut;
+  }
+  async function lagrePlan(dag, seriesId, key) {
+    const ide = key ? ideFor(key) : null;
+    const rad = { day: dag, series: seriesId, idea_key: key || null, title: ide ? ide.hook : null, updated_at: new Date().toISOString() };
+    await req('/rest/v1/studio_plan?on_conflict=day', {
+      method: 'POST',
+      headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+      body: JSON.stringify(rad),
+    });
+    plan[dag] = rad;
+    tegnPlan();
+  }
+  function dagKort(d, full) {
+    const dag = isoDag(d),
+      { id, utfall } = dagensSerie(d),
+      s = serie(id);
+    const a = tag('article', null, 'plandag');
+    a.append(tag('small', kort[d.getDay()] + ' ' + d.getDate() + '.' + (d.getMonth() + 1) + '.'), tag('strong', s ? s.navn : id));
+    if (utfall) {
+      a.append(tag('p', utfall === 1 ? 'Utfallet med flest stemmer fra mandagens valg.' : 'Det andre utfallet fra mandagens valg.'));
+      return a;
+    }
+    const valgt = plan[dag]?.idea_key ? ideFor(plan[dag].idea_key) : null;
+    if (valgt) {
+      a.append(tag('p', valgt.hook));
+      if (s) a.append(knapp('Lag video', () => bruk(s, valgt), ''));
+    } else a.append(tag('p', 'Ingen idé valgt ennå.', 'tom'));
+    if (full) {
+      const likte = ideer.filter((i) => i.serie === id && stemmer[nokkel(i)] === 'like');
+      const velg = tag('select');
+      velg.setAttribute('aria-label', 'Velg idé for ' + dag);
+      velg.append(new Option(likte.length ? 'Velg en likt idé …' : 'Lik en idé i denne serien først', ''));
+      for (const i of likte) velg.append(new Option(i.hook, nokkel(i), false, valgt && nokkel(i) === nokkel(valgt)));
+      velg.disabled = !likte.length;
+      velg.onchange = () => lagrePlan(dag, id, velg.value).catch(() => alert('Kunne ikke lagre planen.'));
+      a.append(velg);
+    }
+    return a;
+  }
+  function tegnPlan() {
+    const uke = tag('section', null, 'plan');
+    uke.append(...dager(7).map((d) => dagKort(d, false)));
+    $('planWeek').replaceChildren(uke);
+    const to = tag('section', null, 'plan');
+    to.append(...dager(14).map((d) => dagKort(d, true)));
+    $('planDays').replaceChildren(to);
+  }
+
+  // ---------- Idéer med 👍/👎 ----------
+  async function stem(key, vote) {
+    await req('/rest/v1/studio_idea_feedback?on_conflict=idea_key', {
+      method: 'POST',
+      headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+      body: JSON.stringify({ idea_key: key, vote, updated_at: new Date().toISOString() }),
+    });
+    stemmer[key] = vote;
+    tegnIdeer();
+    tegnPlan();
+  }
+  async function angre(key) {
+    await req('/rest/v1/studio_idea_feedback?idea_key=eq.' + encodeURIComponent(key), { method: 'DELETE' });
+    delete stemmer[key];
+    tegnIdeer();
+    tegnPlan();
+  }
+  function ideKort(s, ide, likt) {
+    const a = tag('article', null, 'ide');
+    a.append(tag('h4', ide.hook));
+    if (likt) a.append(tag('small', s.navn));
+    if (ide.a) a.append(tag('p', 'A: ' + ide.a + ' · B: ' + ide.b));
+    if (ide.variant) a.append(tag('p', 'Variant: ' + ide.variant));
+    if (ide.fakta) a.append(tag('p', ide.fakta));
+    const rad = tag('div', null, 'stem');
+    const key = nokkel(ide),
+      feil = () => alert('Kunne ikke lagre. Prøv igjen.');
+    if (likt) rad.append(knapp('Lag video nå', () => bruk(s, ide), ''), knapp('Angre 👍', () => angre(key).catch(feil)));
+    else {
+      const ja = knapp('👍 Likte', () => stem(key, 'like').catch(feil), '');
+      const nei = knapp('👎 Likte ikke', () => stem(key, 'dislike').catch(feil));
+      ja.setAttribute('aria-label', 'Likte: ' + ide.hook);
+      nei.setAttribute('aria-label', 'Likte ikke: ' + ide.hook);
+      rad.append(ja, nei);
+    }
+    a.append(rad);
+    return a;
+  }
+  function tegnIdeer() {
+    const likte = ideer.filter((i) => stemmer[nokkel(i)] === 'like');
+    $('likedIdeas').replaceChildren(
+      ...(likte.length ? likte.map((i) => ideKort(serie(i.serie), i, true)) : [tag('p', 'Ingen ennå. Trykk 👍 på idéer under.')]),
+    );
+    const liste = [];
+    for (const s of data.serier) {
+      const alle = ideer.filter((x) => x.serie === s.id);
+      const urort = alle.filter((x) => !stemmer[nokkel(x)]);
+      const d = tag('details');
+      if (!liste.length) d.open = true;
+      const andel = Math.round((data.fordeling[s.id] || 0) * 100);
+      d.append(tag('summary', `${s.navn} · ${urort.length} nye idéer · ${andel} % av videoene`));
+      for (const ide of urort.slice(0, VIS_PER_SERIE)) d.append(ideKort(s, ide, false));
+      if (!urort.length) d.append(tag('p', 'Ingen flere idéer i denne serien. Nye kommer ved neste påfyll.'));
+      else if (urort.length <= VIS_PER_SERIE) d.append(tag('small', 'Snart tomt. Nye idéer kommer ved neste påfyll.'));
+      liste.push(d);
+    }
+    $('seriesList').replaceChildren(...liste);
+  }
+  function tegnMaler() {
+    const dagNavn = { mandag: 'Man', tirsdag: 'Tir', onsdag: 'Ons', torsdag: 'Tor', fredag: 'Fre', lordag: 'Lør', sondag: 'Søn' };
+    const navnFor = (v) => {
+      const [h, del] = v.split(':');
+      const s = serie(h);
+      if (!s) return v;
+      return del === 'utfall-flest-stemmer' ? s.navn + ' – utfall 1' : del === 'utfall-andre' ? s.navn + ' – utfall 2' : s.navn;
+    };
+    const uke = tag('section');
+    for (const [dag, k] of Object.entries(dagNavn)) {
+      const v = data.ukeplan[dag];
+      const a = tag('article');
+      a.append(tag('strong', k), tag('small', Array.isArray(v) ? v.map(navnFor).join(' / ') : navnFor(v)));
+      uke.append(a);
+    }
+    $('seriesWeek').replaceChildren(tag('h3', 'Ukeplan'), uke, tag('p', data.ukeplan.merknad));
+    $('seriesTemplates').replaceChildren(
+      ...data.serier.map((s) => {
+        const d = tag('details');
+        d.append(tag('summary', s.navn), tag('p', 'Hook: ' + s.hook), tag('p', 'Slutt: ' + s.slutt), tag('p', 'Grafikk: ' + s.grafikk.join(', ')), tag('p', 'Merking: ' + s.merking));
+        return d;
+      }),
+    );
+  }
+
+  // ---------- Merkevare, videoer, kanaler, beslutninger ----------
   function studio(d) {
-    const regler = tag("ul");
-    d.regler.forEach((r) => regler.append(tag("li", r)));
-    const figur = tag("div");
-    figur.className = "figur";
+    const regler = tag('ul');
+    d.regler.forEach((r) => regler.append(tag('li', r)));
+    const figur = tag('div', null, 'figur');
     for (const src of d.figur.bilder) {
-      const img = tag("img");
-      img.src = src.replace(/^\//, "");
-      img.alt = "Tenk Deg-figuren";
-      img.loading = "lazy";
+      const img = tag('img');
+      img.src = src.replace(/^\//, '');
+      img.alt = 'Tenk Deg-figuren';
+      img.loading = 'lazy';
       figur.append(img);
     }
-    $("studioBrand").replaceChildren(
-      tag("h3", "Faste regler"),
-      regler,
-      tabell(d.profil),
-      tag("h3", "Figuren"),
-      tag("p", d.figur.tekst),
-      figur,
-    );
-    $("studioVideos").replaceChildren(
+    $('studioBrand').replaceChildren(tag('h3', 'Faste regler'), regler, tabell(d.profil), tag('h3', 'Figuren'), tag('p', d.figur.tekst), figur);
+    $('studioVideos').replaceChildren(
       ...d.videoer.map((v) => {
-        const a = tag("article");
-        a.append(
-          tag("h3", v.tittel),
-          tag("p", v.serie + " · " + v.versjon),
-          tag("p", v.status),
-          tag("small", v.fil),
-        );
+        const a = tag('article');
+        a.append(tag('h3', v.tittel), tag('p', v.serie + ' · ' + v.versjon), tag('p', v.status), tag('small', v.fil));
         return a;
       }),
     );
-    $("studioChannels").replaceChildren(
-      tabell(d.kanaler, ["Kanal/system", "Status"]),
-    );
-    $("studioDecisions").replaceChildren(
-      tabell(d.beslutninger, ["Dato", "Beslutning", "Av"]),
-    );
+    $('studioChannels').replaceChildren(tabell(d.kanaler, ['Kanal/system', 'Status']));
+    $('studioDecisions').replaceChildren(tabell(d.beslutninger, ['Dato', 'Beslutning', 'Av']));
   }
-  return { vis };
+
+  // ---------- Kostnader ----------
+  async function kostnader(request = req) {
+    req = request;
+    const start = new Date();
+    start.setDate(1);
+    start.setHours(0, 0, 0, 0);
+    const [faste, logg, innst] = await Promise.all([
+      req('/rest/v1/studio_costs?select=id,name,nok_per_month&order=created_at').then((r) => r.json()),
+      req('/rest/v1/cost_logs?select=amount_nok,credits&created_at=gte.' + encodeURIComponent(start.toISOString()) + '&limit=5000').then((r) => r.json()),
+      req('/rest/v1/settings?select=monthly_target_nok').then((r) => r.json()),
+    ]);
+    const fast = faste.reduce((s, x) => s + Number(x.nok_per_month), 0);
+    const variabel = logg.reduce((s, x) => s + Number(x.amount_nok || 0), 0);
+    const kreditter = logg.reduce((s, x) => s + Number(x.credits || 0), 0);
+    const kr = (n) => Math.round(n).toLocaleString('nb-NO') + ' kr';
+    $('budget').textContent = kr(fast + variabel) + ' / ' + (innst[0]?.monthly_target_nok ?? '—') + ' kr';
+    $('creditsUsed').textContent = kreditter.toLocaleString('nb-NO') + ' / 40 000';
+    $('costList').replaceChildren(
+      faste.length
+        ? tabell(
+            faste.map((x) => [x.name, kr(Number(x.nok_per_month))]),
+            ['Abonnement', 'Per måned'],
+          )
+        : tag('p', 'Ingen faste abonnementer registrert ennå.'),
+    );
+    const rader = $('costList').querySelectorAll('tr');
+    faste.forEach((x, i) => {
+      const td = tag('td');
+      td.append(
+        knapp('Fjern', async () => {
+          if (!confirm('Fjerne «' + x.name + '» fra listen?')) return;
+          await req('/rest/v1/studio_costs?id=eq.' + x.id, { method: 'DELETE' });
+          kostnader();
+        }),
+      );
+      rader[i + 1]?.append(td);
+    });
+  }
+  $('costForm').onsubmit = async (e) => {
+    e.preventDefault();
+    try {
+      await req('/rest/v1/studio_costs', {
+        method: 'POST',
+        headers: { Prefer: 'return=minimal' },
+        body: JSON.stringify({ name: $('costName').value.trim(), nok_per_month: Number($('costAmount').value) }),
+      });
+      $('costForm').reset();
+      $('costMessage').textContent = 'Lagt til.';
+      await kostnader();
+    } catch {
+      $('costMessage').textContent = 'Kunne ikke lagre.';
+    }
+  };
+
+  // ---------- Last alt etter innlogging ----------
+  async function vis(request) {
+    req = request;
+    try {
+      const [innhold, fb, pl] = await Promise.all([
+        req('/rest/v1/studio_content?select=key,data').then((r) => r.json()),
+        req('/rest/v1/studio_idea_feedback?select=idea_key,vote').then((r) => r.json()),
+        req('/rest/v1/studio_plan?select=*&day=gte.' + isoDag(new Date(Date.now() - 864e5))).then((r) => r.json()),
+      ]);
+      const c = Object.fromEntries(innhold.map((r) => [r.key, r.data]));
+      if (!c.serier || !c.idebank || !c.studio) throw Error();
+      data = c.serier;
+      ideer = c.idebank;
+      stemmer = Object.fromEntries(fb.map((r) => [r.idea_key, r.vote]));
+      plan = Object.fromEntries(pl.map((r) => [r.day, r]));
+      studio(c.studio);
+      tegnMaler();
+      tegnIdeer();
+      tegnPlan();
+    } catch {
+      $('seriesList').textContent = 'Kunne ikke laste seriene.';
+      $('planWeek').textContent = 'Kunne ikke laste planen.';
+      $('studioBrand').textContent = 'Kunne ikke laste merkevaredata.';
+    }
+  }
+  return { vis, kostnader, visSide };
 })();
