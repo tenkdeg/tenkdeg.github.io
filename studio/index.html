@@ -75,6 +75,78 @@
       nav a {
         color: #ffbe00;
       }
+      .topbar {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      .topbar button {
+        margin: 8px 0;
+      }
+      #menu {
+        flex-direction: column;
+        gap: 0;
+        background: #15364c;
+        border-radius: 12px;
+        padding: 6px 0;
+      }
+      #menu a {
+        padding: 12px 18px;
+        text-decoration: none;
+      }
+      #menu a[aria-current="page"] {
+        background: #0b2c46;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      .plan {
+        grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      }
+      .plandag strong {
+        font-size: 17px;
+        line-height: 1.25;
+        margin: 6px 0;
+        display: block;
+      }
+      .plandag p {
+        font-size: 14px;
+      }
+      .plandag p.tom {
+        opacity: 0.7;
+      }
+      .plandag select {
+        margin-top: 8px;
+      }
+      .stem {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      .stem button {
+        margin: 4px 0;
+      }
+      .manus textarea {
+        min-height: 220px;
+        margin: 8px 0 4px;
+      }
+      .manus a {
+        color: #ffbe00;
+      }
+      .manus ul {
+        font-size: 13px;
+        padding-left: 18px;
+      }
+      .status-ok {
+        color: #7fe0c4;
+      }
+      .status-vent {
+        color: #ffbe00;
+      }
+      .plandag .stem button {
+        padding: 6px 10px;
+        font-size: 13px;
+      }
       textarea,
       select {
         display: block;
@@ -134,79 +206,123 @@
       </form>
       <p id="message" role="status" aria-live="polite"></p>
       <div id="dashboard" hidden>
-        <button id="logout">Logg ut</button>
-        <nav>
-          <a href="#overview">Oversikt</a><a href="#brandInfo">Merkevare</a
-          ><a href="#videoList">Videoer</a><a href="#series">Serier</a
-          ><a href="#ideaBank">Idébank</a><a href="#workspace">Lag video</a
-          ><a href="#economy">Økonomi</a><a href="#decisions">Beslutninger</a>
+        <div class="topbar">
+          <button type="button" id="menuButton" class="secondary" aria-expanded="false" aria-controls="menu">☰ Meny</button>
+          <button id="logout" class="secondary">Logg ut</button>
+        </div>
+        <nav id="menu" hidden>
+          <a href="#hjem" data-view="hjem">Hjem</a>
+          <a href="#planlegg" data-view="planlegg">Planlegg og idéer</a>
+          <a href="#videoer" data-view="videoer">Videoer</a>
+          <a href="#merkevare" data-view="merkevare">Merkevare og regler</a>
+          <a href="#kanaler" data-view="kanaler">Kanaler og systemer</a>
+          <a href="#beslutninger" data-view="beslutninger">Beslutninger</a>
+          <a href="#kostnader" data-view="kostnader">Kostnader</a>
         </nav>
-        <h2 id="overview">Oversikt</h2>
-        <section>
-          <article>Videoideer<strong id="ideas">—</strong></article>
-          <article>I produksjon<strong id="production">—</strong></article>
-          <article>Til godkjenning<strong id="review">—</strong></article>
-          <article>Publisert<strong id="published">—</strong></article>
-        </section>
-        <h2 id="economy">Kostnadskontroll</h2>
-        <article>
-          <strong id="budget">—</strong
-          ><small
-            >Registrerte kostnader denne måneden. Budsjettmål, ikke
-            forbruksgrense.</small
-          >
-        </article>
-        <button id="refresh">Oppdater data</button>
-        <h2>Produksjonsflyt</h2>
-        <p>
-          Idé → Faktasjekk → Manus → Tale → Animasjon → Rendering → Godkjenning
-          → Publisering
-        </p>
-        <p>Utkast er private. Ingen videoer publiseres automatisk.</p>
-        <h2 id="brandInfo">Merkevare og regler</h2>
-        <div id="studioBrand"><p>Laster …</p></div>
-        <h2 id="videoList">Videoer</h2>
-        <p>Ingen video publiseres uten din godkjenning av eksakt versjon.</p>
-        <div id="studioVideos"></div>
-        <h2 id="series">Faste programmer</h2>
-        <p>
-          Seks serier med samme figur, stemme og stil. Serienavnet står aldri i
-          selve videoen.
-        </p>
-        <div id="seriesWeek"></div>
-        <div id="seriesList"><p>Laster serier …</p></div>
-        <h2 id="ideaBank">Idébank</h2>
-        <form id="ideaForm">
-          <h3 id="formTitle">Ny videoidé</h3>
-          <label>Tittel<input id="ideaTitle" maxlength="200" required /></label
-          ><label
-            >Tema<select id="topic">
-              <option>Historie</option>
-              <option>Vitenskap</option>
-              <option>Teknologi</option>
-              <option>Mysterier</option>
-              <option>Økonomi</option>
-              <option>Samfunn</option>
-              <option>Geografi</option>
-              <option>Fakta</option>
-            </select></label
-          ><label>Åpning<textarea id="hook" maxlength="2000"></textarea></label
-          ><label
-            >Avslutning<textarea id="ending" maxlength="2000"></textarea></label
-          ><button>Lagre utkast</button
-          ><button type="button" id="cancelEdit">Ny idé / avbryt</button>
-        </form>
-        <p id="ideaMessage" role="status"></p>
-        <div id="ideaList"></div>
-        <button id="nextIdeas" hidden>Vis neste 50</button
-        ><button id="firstIdeas" hidden>Til første side</button>
-        <h2 id="channels">Kanaler og systemer</h2>
-        <div id="studioChannels"></div>
-        <h2 id="decisions">Beslutninger</h2>
-        <details>
-          <summary>Vis beslutningsloggen</summary>
+
+        <div class="view" data-view="hjem">
+          <h2 id="overview">Oversikt</h2>
+          <section>
+            <article>Videoideer<strong id="ideas">—</strong></article>
+            <article>I produksjon<strong id="production">—</strong></article>
+            <article>Til godkjenning<strong id="review">—</strong></article>
+            <article>Publisert<strong id="published">—</strong></article>
+          </section>
+          <h2>De neste 7 dagene</h2>
+          <div id="planWeek"><p>Laster plan …</p></div>
+          <p><a href="#planlegg" data-view="planlegg">Planlegg flere dager og velg idéer →</a></p>
+        <h2 id="ideaBank">Mine videoidéer</h2>
+          <form id="ideaForm">
+            <h3 id="formTitle">Ny videoidé</h3>
+            <label>Tittel<input id="ideaTitle" maxlength="200" required /></label
+            ><label
+              >Tema<select id="topic">
+                <option>Historie</option>
+                <option>Vitenskap</option>
+                <option>Teknologi</option>
+                <option>Mysterier</option>
+                <option>Økonomi</option>
+                <option>Samfunn</option>
+                <option>Geografi</option>
+                <option>Fakta</option>
+              </select></label
+            ><label>Åpning<textarea id="hook" maxlength="2000"></textarea></label
+            ><label
+              >Avslutning<textarea id="ending" maxlength="2000"></textarea></label
+            ><button>Lagre utkast</button
+            ><button type="button" id="cancelEdit">Ny idé / avbryt</button>
+          </form>
+          <p id="ideaMessage" role="status"></p>
+          <div id="ideaList"></div>
+          <button id="nextIdeas" hidden>Vis neste 50</button
+          ><button id="firstIdeas" hidden>Til første side</button>
+        </div>
+
+        <div class="view" data-view="planlegg" hidden>
+          <h2 id="series">Planlegg og idéer</h2>
+          <ol class="forklaring">
+            <li>Trykk 👍 på idéer du liker. 👎 tar bort idéen og viser neste.</li>
+            <li>Jeg skriver manus til idéene du har likt hver morgen kl. 07. Les, rett og trykk «Godkjenn manus».</li>
+            <li>Velg en likt idé på en dag i planen. Trykk «Fjern» for å bytte.</li>
+            <li>Når manuset er godkjent, trykker du «Lag video» på dagen.</li>
+          </ol>
+          <p>Nye idéer kommer hver morgen kl. 07, både mine egne og idéer inspirert av videoer som går godt akkurat nå.</p>
+          <h3>De neste 14 dagene</h3>
+          <div id="planDays"></div>
+          <h3>Likte idéer</h3>
+          <div id="likedIdeas"><p>Ingen ennå. Trykk 👍 på idéer under.</p></div>
+          <h3>Idéforslag per serie</h3>
+          <div id="seriesList"><p>Laster serier …</p></div>
+          <details>
+            <summary>Ukeplan, fordeling og seriemaler</summary>
+            <div id="seriesWeek"></div>
+            <div id="seriesTemplates"></div>
+          </details>
+        </div>
+
+        <div class="view" data-view="videoer" hidden>
+          <h2 id="videoList">Videoer</h2>
+          <p>Ingen video publiseres uten din godkjenning av eksakt versjon.</p>
+          <div id="studioVideos"></div>
+        </div>
+
+        <div class="view" data-view="merkevare" hidden>
+          <h2 id="brandInfo">Merkevare og regler</h2>
+          <div id="studioBrand"><p>Laster …</p></div>
+          <h3>Produksjonsflyt</h3>
+          <p>Idé → Faktasjekk → Manus → Tale → Animasjon → Rendering → Godkjenning → Publisering</p>
+          <p>Utkast er private. Ingen videoer publiseres automatisk.</p>
+        </div>
+
+        <div class="view" data-view="kanaler" hidden>
+          <h2 id="channels">Kanaler og systemer</h2>
+          <div id="studioChannels"></div>
+        </div>
+
+        <div class="view" data-view="beslutninger" hidden>
+          <h2 id="decisions">Beslutninger</h2>
           <div id="studioDecisions"></div>
-        </details>
+        </div>
+
+        <div class="view" data-view="kostnader" hidden>
+          <h2 id="economy">Kostnader denne måneden</h2>
+          <section>
+            <article>Totalt mot budsjett<strong id="budget">—</strong></article>
+            <article>Martin-kreditter brukt<strong id="creditsUsed">—</strong></article>
+          </section>
+          <p>Panelet ser ikke kontoutskriftene dine. Det vet bare det som står her: faste abonnementer du skriver inn, og kostnader motoren registrerer selv (Martin-kreditter, eventuelle betalte bilder).</p>
+          <h3>Faste abonnementer</h3>
+          <div id="costList"></div>
+          <form id="costForm">
+            <label>Navn<input id="costName" maxlength="80" required placeholder="For eksempel ElevenLabs Starter" /></label>
+            <label>Kroner per måned<input id="costAmount" type="number" min="0" step="1" required /></label>
+            <button>Legg til</button>
+          </form>
+          <p id="costMessage" role="status"></p>
+          <button id="refresh" class="secondary">Oppdater data</button>
+        </div>
+
+        <div class="view" data-view="hjem">
         <h2 id="workspace">Lag video</h2>
         <p id="selectedVideo">Velg «Lag video» på en idé for å begynne.</p>
         <div id="work" hidden>
@@ -474,6 +590,7 @@
             <p id="sceneMessage" role="status"></p>
           </details>
         </div>
+        </div>
       </div>
     </main>
     <script>
@@ -550,49 +667,17 @@
         const e = epoch;
         el("message").textContent = "Henter data…";
         try {
-          const start = new Date();
-          start.setUTCDate(1);
-          start.setUTCHours(0, 0, 0, 0);
-          const end = new Date(start);
-          end.setUTCMonth(end.getUTCMonth() + 1);
-          const [ideas, production, review, published, settings] =
-            await Promise.all([
-              count("video_ideas"),
-              count("video_ideas", "&status=eq.production"),
-              count("video_ideas", "&status=eq.review"),
-              count("video_ideas", "&status=eq.published"),
-              request("/rest/v1/settings?select=monthly_target_nok").then((r) =>
-                r.json(),
-              ),
-            ]);
-          let total = 0;
-          for (let offset = 0; ; offset += 500) {
-            const rows = await request(
-              "/rest/v1/cost_logs?select=amount_nok&order=id&created_at=gte." +
-                encodeURIComponent(start.toISOString()) +
-                "&created_at=lt." +
-                encodeURIComponent(end.toISOString()) +
-                "&limit=500&offset=" +
-                offset,
-            ).then((r) => r.json());
-            total += rows.reduce((s, x) => s + Number(x.amount_nok), 0);
-            if (rows.length < 500) break;
-          }
+          const [ideas, production, review, published] = await Promise.all([
+            count("video_ideas"),
+            count("video_ideas", "&status=eq.production"),
+            count("video_ideas", "&status=eq.review"),
+            count("video_ideas", "&status=eq.published"),
+          ]);
           if (e !== epoch) return;
-          if (settings.length !== 1)
-            throw new Error("Innstillinger utilgjengelige");
-          for (const [id, v] of Object.entries({
-            ideas,
-            production,
-            review,
-            published,
-            budget:
-              total.toLocaleString("nb-NO") +
-              " / " +
-              settings[0].monthly_target_nok +
-              " kr",
-          }))
+          for (const [id, v] of Object.entries({ ideas, production, review, published }))
             el(id).textContent = v;
+          // Kostnader (faste abonnementer + registrerte kostnader og Martin-kreditter).
+          await window.studioContent?.kostnader(request).catch(() => {});
           el("message").textContent = "Data oppdatert";
           if (contentEpoch !== e) {
             contentEpoch = e;
@@ -798,6 +883,12 @@
         a.append(h, p);
         parent.append(a);
       }
+      // Brukes av planen: åpner arbeidsrommet for en idé som er laget fra et godkjent manus.
+      window.studioOpenWork = async (row) => {
+        offset = 0;
+        await safeList();
+        await openWork(row);
+      };
       async function openWork(row) {
         clearWork();
         selected = row.id;
