@@ -794,7 +794,9 @@ window.movieEditor = (() => {
     }
   };
   // «Bestill video»: Claude lager videoen på Billett-nivå (planlagt oppgave hver time).
-  const anslag = (tegn) => Math.max(100, Math.ceil((tegn * 0.5) / 50) * 50);
+  // Martin på eleven_v4 bruker ca. 1 kreditt per tegn (sollys: 1 321 kreditter for 91 sek).
+  // Oppgaven stopper selv hvis den går over 1,3 × anslaget.
+  const anslag = (tegn) => Math.max(100, Math.ceil(tegn / 50) * 50);
   const klokke = (t) => new Date(t).toLocaleString("nb-NO", { weekday: "short", hour: "2-digit", minute: "2-digit" });
   function visBestilling() {
     const b = info?.bestilling;

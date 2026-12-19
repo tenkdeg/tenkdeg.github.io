@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="robots" content="noindex, nofollow" />
     <meta name="referrer" content="no-referrer" />
-    <meta name="panel-versjon" content="2e1428bcb4" />
+    <meta name="panel-versjon" content="6bdbb34fbd" />
     <script id="versjonssjekk">
       // Nettleseren kan vise en lagret, gammel versjon av panelet. Siden spør derfor etter
       // nyeste versjonsnummer (versjon.txt, aldri fra lager). Ved åpning byttes siden med én
@@ -221,6 +221,10 @@
         text-decoration-color: #ffbe00;
         text-underline-offset: 4px;
       }
+      .view a:not([role]) {
+        color: #ffbe00;
+        text-underline-offset: 4px;
+      }
       .ide h4 button.tittel:focus-visible {
         outline: 2px solid #ffbe00;
       }
@@ -251,10 +255,6 @@
         border-radius: 8px;
         margin: 8px 0;
       }
-      #ideaList article {
-        margin: 12px 0;
-        overflow-wrap: anywhere;
-      }
       details {
         background: #15364c;
         padding: 16px;
@@ -273,8 +273,8 @@
         line-height: 1.5;
       }
     </style>
-    <link rel="stylesheet" href="editor.css?v=cdb982a512" />
-    <link rel="stylesheet" href="design.css?v=cdb982a512" />
+    <link rel="stylesheet" href="editor.css?v=e5899a0d8a" />
+    <link rel="stylesheet" href="design.css?v=e5899a0d8a" />
   </head>
   <body>
     <main>
@@ -321,39 +321,14 @@
         <div class="view" data-view="hjem">
           <h2 id="overview">Oversikt</h2>
           <section>
-            <article>Videoideer<strong id="ideas">—</strong></article>
-            <article>I produksjon<strong id="production">—</strong></article>
-            <article>Til godkjenning<strong id="review">—</strong></article>
+            <article>Claude lager nå<strong id="production">—</strong></article>
+            <article>Klar til gjennomgang<strong id="review">—</strong></article>
+            <article>Planlagt<strong id="planned">—</strong></article>
             <article>Publisert<strong id="published">—</strong></article>
           </section>
           <h2>De neste 7 dagene</h2>
           <div id="planWeek"><p>Laster plan …</p></div>
           <p><a href="#planlegg" data-view="planlegg">Planlegg flere dager og velg idéer →</a></p>
-        <h2 id="ideaBank">Mine videoidéer</h2>
-          <form id="ideaForm">
-            <h3 id="formTitle">Ny videoidé</h3>
-            <label>Tittel<input id="ideaTitle" maxlength="200" required /></label
-            ><label
-              >Tema<select id="topic">
-                <option>Historie</option>
-                <option>Vitenskap</option>
-                <option>Teknologi</option>
-                <option>Mysterier</option>
-                <option>Økonomi</option>
-                <option>Samfunn</option>
-                <option>Geografi</option>
-                <option>Fakta</option>
-              </select></label
-            ><label>Åpning<textarea id="hook" maxlength="2000"></textarea></label
-            ><label
-              >Avslutning<textarea id="ending" maxlength="2000"></textarea></label
-            ><button>Lagre utkast</button
-            ><button type="button" id="cancelEdit">Ny idé / avbryt</button>
-          </form>
-          <p id="ideaMessage" role="status"></p>
-          <div id="ideaList"></div>
-          <button id="nextIdeas" hidden>Vis neste 50</button
-          ><button id="firstIdeas" hidden>Til første side</button>
         </div>
 
         <div class="view" data-view="planlegg" hidden>
@@ -421,8 +396,8 @@
         </div>
 
         <div class="view" data-view="hjem">
-        <h2 id="workspace">Bestill video</h2>
-        <p id="selectedVideo">Velg «Bestill video» på en idé for å begynne.</p>
+        <h2 id="workspace" hidden>Video</h2>
+        <p id="selectedVideo" hidden></p>
         <div id="work" hidden>
           <form id="sourceForm">
             <h3>1. Sjekk fakta</h3>
@@ -749,45 +724,28 @@
         forget();
         epoch++;
         token = null;
-        clearIdea();
         clearWork();
-        offset = 0;
-        el("ideaList").replaceChildren();
-        el("ideaMessage").textContent = "";
         el("dashboard").hidden = true;
         document.body.classList.remove("inne");
         el("login").hidden = false;
         for (const id of [
-          "ideas",
           "production",
           "review",
+          "planned",
           "published",
           "budget",
         ])
           el(id).textContent = "—";
       }
-      async function count(table, filter = "") {
-        const r = await request("/rest/v1/" + table + "?select=id" + filter, {
-          method: "HEAD",
-          headers: { Prefer: "count=exact" },
-        });
-        const n = r.headers.get("content-range")?.split("/")[1];
-        if (!n || !/^\d+$/.test(n)) throw new Error("Antall utilgjengelig");
-        return n;
-      }
       async function load() {
         const e = epoch;
         el("message").textContent = "Henter data…";
         try {
-          const [ideas, production, review, published] = await Promise.all([
-            count("video_ideas"),
-            count("video_ideas", "&status=eq.production"),
-            count("video_ideas", "&status=eq.review"),
-            count("studio_publish", "&status=eq.done&publish_at=lte." + encodeURIComponent(new Date().toISOString())),
-          ]);
+          // Tallene på forsiden regnes fra det som faktisk finnes: bestillinger, ferdige
+          // videoer og publiseringer (ikke fra en statuskolonne som ingen oppdaterer).
+          const tall = await window.studioContent.oversikt(request);
           if (e !== epoch) return;
-          for (const [id, v] of Object.entries({ ideas, production, review, published }))
-            el(id).textContent = v;
+          for (const [id, v] of Object.entries(tall)) el(id).textContent = v;
           // Kostnader (faste abonnementer + registrerte kostnader og Martin-kreditter).
           try {
             await window.studioContent?.kostnader?.(request);
@@ -829,7 +787,6 @@
           el("dashboard").hidden = false;
           document.body.classList.add("inne");
           await load();
-          if (token) await safeList();
         } catch {
           reset();
           el("message").textContent =
@@ -854,112 +811,8 @@
               "Logget ut lokalt. Serverutlogging kunne ikke bekreftes.";
           }
       };
-      let editing = null,
-        offset = 0;
-      function clearIdea() {
-        editing = null;
-        el("ideaForm").reset();
-        el("formTitle").textContent = "Ny videoidé";
-      }
-      async function listIdeas() {
-        const e = epoch;
-        const rows = await request(
-          "/rest/v1/video_ideas?select=id,title,topic,hook,ending,status&order=created_at.desc,id.desc&limit=51&offset=" +
-            offset,
-        ).then((r) => r.json());
-        if (e !== epoch) return;
-        el("ideaList").replaceChildren();
-        el("nextIdeas").hidden = rows.length <= 50;
-        el("firstIdeas").hidden = offset === 0;
-        for (const row of rows.slice(0, 50)) {
-          const card = document.createElement("article"),
-            h = document.createElement("h3"),
-            p = document.createElement("p");
-          h.textContent = row.title;
-          p.textContent = (row.topic || "") + " · " + row.status;
-          card.append(h, p);
-          if (row.status === "draft") {
-            const btn = document.createElement("button");
-            btn.textContent = "Rediger";
-            btn.onclick = () => {
-              editing = row.id;
-              el("ideaTitle").value = row.title;
-              el("topic").value = row.topic || "Fakta";
-              el("hook").value = row.hook || "";
-              el("ending").value = row.ending || "";
-              el("formTitle").textContent = "Rediger utkast";
-              el("ideaForm").scrollIntoView();
-            };
-            card.append(btn);
-          }
-          const work = document.createElement("button");
-          work.textContent = "Bestill video";
-          work.onclick = () => openWork(row);
-          card.append(work);
-          el("ideaList").append(card);
-        }
-        if (!rows.length)
-          el("ideaList").textContent = "Ingen ideer på denne siden.";
-      }
-      async function safeList() {
-        try {
-          await listIdeas();
-        } catch {
-          el("ideaMessage").textContent = "Kunne ikke hente ideer.";
-        }
-      }
-      el("cancelEdit").onclick = clearIdea;
-      el("nextIdeas").onclick = () => {
-        offset += 50;
-        safeList();
-      };
-      el("firstIdeas").onclick = () => {
-        offset = 0;
-        safeList();
-      };
-      el("ideaForm").onsubmit = async (e) => {
-        e.preventDefault();
-        if (!token) return;
-        const button = e.target.querySelector("button");
-        button.disabled = true;
-        const generation = epoch;
-        try {
-          const title = el("ideaTitle").value.trim();
-          if (!title) throw Error();
-          const body = {
-            title,
-            topic: el("topic").value,
-            hook: el("hook").value.trim(),
-            ending: el("ending").value.trim(),
-          };
-          const r = await request(
-            "/rest/v1/video_ideas" +
-              (editing ? "?id=eq." + encodeURIComponent(editing) : ""),
-            {
-              method: editing ? "PATCH" : "POST",
-              headers: { Prefer: "return=representation" },
-              body: JSON.stringify(body),
-            },
-          );
-          const rows = await r.json();
-          if (generation !== epoch) return;
-          if (rows.length !== 1) throw Error();
-          clearIdea();
-          offset = 0;
-          el("ideaMessage").textContent = "Utkast lagret.";
-          await load();
-          await safeList();
-        } catch {
-          if (generation === epoch)
-            el("ideaMessage").textContent =
-              "Lagring kunne ikke bekreftes. Oppdater listen før du prøver igjen.";
-        } finally {
-          button.disabled = false;
-        }
-      };
       el("refresh").onclick = async () => {
         await load();
-        if (token) await safeList();
       };
 
       let savedVersion = null,
@@ -979,8 +832,9 @@
         selected = null;
         workSeq++;
         el("work").hidden = true;
-        el("selectedVideo").textContent =
-          "Velg «Bestill video» på en idé for å begynne.";
+        el("workspace").hidden = true;
+        el("selectedVideo").hidden = true;
+        el("selectedVideo").textContent = "";
         el("sourceForm").reset();
         el("scriptForm").reset();
         el("sourceList").replaceChildren();
@@ -1000,14 +854,16 @@
       }
       // Brukes av planen: åpner arbeidsrommet for en idé som er laget fra et godkjent manus.
       window.studioOpenWork = async (row) => {
-        offset = 0;
-        await safeList();
+        window.studioContent?.visSide?.("hjem");
+        history.replaceState(null, "", "#hjem");
         await openWork(row);
       };
       async function openWork(row) {
         clearWork();
         selected = row.id;
-        el("selectedVideo").textContent = row.title;
+        el("selectedVideo").textContent = window.studioContent?.renTittel?.(row.title) ?? row.title;
+        el("selectedVideo").hidden = false;
+        el("workspace").hidden = false;
         el("work").hidden = false;
         el("workspace").scrollIntoView();
         await refreshWork(true);
@@ -1338,7 +1194,6 @@
           el("dashboard").hidden = false;
           document.body.classList.add("inne");
           await load();
-          if (token) await safeList();
         } catch {
           reset();
           el("message").textContent = "Økten er utløpt. Logg inn på nytt.";
@@ -1568,8 +1423,8 @@
         }
       };
     </script>
-    <script src="editor.js?v=cdb982a512"></script>
-    <script src="serier.js?v=cdb982a512"></script>
+    <script src="editor.js?v=e5899a0d8a"></script>
+    <script src="serier.js?v=e5899a0d8a"></script>
     <script>
       restore();
     </script>

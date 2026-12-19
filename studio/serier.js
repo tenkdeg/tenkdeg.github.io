@@ -53,6 +53,20 @@ window.studioContent = (() => {
     publisert = {},
     apen = null;
   const nokkel = (i) => i.serie + ':' + (i.nr ?? i.id);
+  // Titler vises uten serienavn foran og uten STORE BOKSTAVER (serienavnet står bare i spillelisten).
+  const serieNavn = ['Hva hadde du valgt?', 'Hva om?', 'Kunne du overlevd?', 'Mysteriet ingen har løst', 'Dagen alt forandret seg', 'Visste du dette?'];
+  function renTittel(t) {
+    let x = String(t || '').trim();
+    const navn = [...serieNavn, ...(data?.serier || []).map((s) => s.navn)];
+    for (const n of navn)
+      if (x.toLowerCase().startsWith(n.toLowerCase() + ':')) {
+        x = x.slice(n.length + 1).trim();
+        break;
+      }
+    if (/[A-ZÆØÅ]{3}/.test(x) && x === x.toUpperCase())
+      x = x.toLowerCase().replace(/(^|[.?!]\s+)(\p{L})/gu, (_, a, b) => a + b.toUpperCase());
+    return x;
+  }
   const serie = (id) => data.serier.find((s) => s.id === id);
   const ideFor = (key) => ideer.find((i) => nokkel(i) === key);
 
@@ -104,7 +118,7 @@ window.studioContent = (() => {
       day: dag,
       series: seriesId,
       idea_key: key || null,
-      title: ide ? ide.hook : null,
+      title: ide ? renTittel(ide.hook) : null,
       updated_at: new Date().toISOString(),
     };
     await req('/rest/v1/studio_plan?on_conflict=day', {
@@ -115,6 +129,11 @@ window.studioContent = (() => {
     plan[dag] = rad;
     tegnPlan();
   }
+  // Idéen har en video som er planlagt eller publisert: den hører hjemme under «Videoer».
+  const ferdig = (key) => {
+    const vid = manus[key]?.video_id;
+    return !!(vid && publisert[vid]);
+  };
   function manusStatus(key) {
     const m = manus[key];
     if (!m) return tag('small', 'Manus: skrives ved neste påfyll kl. 07', 'status-vent');
@@ -186,13 +205,13 @@ window.studioContent = (() => {
     }
     return ut;
   }
-  const navnPa = (v) => (v?.publish_title || v?.title || 'valget').replace(/^[^:]+:\s*/, '');
+  const navnPa = (v) => renTittel(v?.publish_title || v?.title || 'valget');
   function utfallKort(a, u) {
     const kand = Object.values(videoer)
       .filter((x) => u.valg?.id && x.utfall_av === u.valg.id)
       .sort((x, y) => (x.utfall_side || '').localeCompare(y.utfall_side || ''));
     const frist = new Date(new Date(u.start).getTime() + 48 * 36e5);
-    a.append(tag('p', (u.nr === 1 ? 'Utfallet med flest stemmer fra «' : 'Det andre utfallet fra «') + navnPa(u.valg) + '».'));
+    a.append(tag('p', (u.nr === 1 ? 'Første utfall av «' : 'Andre utfall av «') + navnPa(u.valg) + '».'));
     // Utfall 1 = det som publiseres først, utfall 2 = det andre. Hver dag viser bare sitt eget.
     const bestilt = kand.filter((x) => publisert[x.id]).sort((x, y) => new Date(publisert[x.id].publish_at || 0) - new Date(publisert[y.id].publish_at || 0));
     const egen = u.nr === 1 ? bestilt[0] : bestilt[1] || (bestilt.length === 1 ? kand.find((x) => x !== bestilt[0]) : null);
@@ -242,18 +261,26 @@ window.studioContent = (() => {
       const key = nokkel(valgt),
         m = manus[key],
         rad = tag('div', null, 'stem');
-      a.append(tag('p', valgt.hook), (m?.video_id && pubStatus(m.video_id)) || manusStatus(key));
+      a.append(tag('p', renTittel(valgt.hook)), (m?.video_id && pubStatus(m.video_id)) || manusStatus(key));
       if (s && m?.status === 'godkjent')
         rad.append(knapp(m.video_id ? 'Åpne video' : 'Bestill video', () => lagVideo(s, valgt).catch(() => alert('Kunne ikke lage videoen. Prøv igjen.')), ''));
       else if (m) rad.append(knapp('Les manus', () => lesManus(key), ''));
       if (!(m?.video_id && publisert[m.video_id]))
         rad.append(
           knapp('Fjern', () => {
-            if (confirm('Fjerne «' + valgt.hook + '» fra ' + dag + '? Idéen blir liggende under «Likte idéer».'))
+            if (confirm('Fjerne «' + renTittel(valgt.hook) + '» fra ' + dag + '? Idéen blir liggende under «Likte idéer».'))
               lagrePlan(dag, id, null).catch(() => alert('Kunne ikke fjerne.'));
           }),
         );
       a.append(rad);
+    } else if (pubDag[dag]) {
+      // En video er planlagt eller publisert denne dagen uten at den står i planen: vis den likevel.
+      const v = pubDag[dag],
+        rad = tag('div', null, 'stem');
+      a.querySelector('strong').textContent = serieFor(v) || a.querySelector('strong').textContent;
+      rad.append(knapp('Åpne video', () => window.studioOpenWork?.({ id: v.id, title: v.title }), ''));
+      a.append(tag('p', navnPa(v)), pubStatus(v.id), rad);
+      return a;
     } else a.append(tag('p', 'Ingen idé valgt ennå.', 'tom'));
     if (!full && !valgt) {
       const b = knapp('Velg idé', () => {
@@ -262,15 +289,19 @@ window.studioContent = (() => {
       });
       a.append(b);
     }
-    if (full) {
+    if (full && !(valgt && ferdig(nokkel(valgt)))) {
       // Likte idéer fra dagens serie først, deretter likte idéer fra andre serier.
-      const likte = ideer.filter((i) => stemmer[nokkel(i)] === 'like').sort((x, y) => (y.serie === id) - (x.serie === id));
+      // Bare idéer som ikke er planlagt en annen dag og ikke allerede er laget og planlagt/publisert.
+      const opptatt = new Set(Object.values(plan).filter((r) => r.day !== dag && r.idea_key).map((r) => r.idea_key));
+      const likte = ideer
+        .filter((i) => stemmer[nokkel(i)] === 'like' && !opptatt.has(nokkel(i)) && !ferdig(nokkel(i)))
+        .sort((x, y) => (y.serie === id) - (x.serie === id));
       const velg = tag('select');
       velg.setAttribute('aria-label', 'Velg idé for ' + dag);
       velg.append(new Option(likte.length ? (valgt ? 'Bytt til en annen likt idé …' : 'Velg en likt idé …') : 'Lik en idé først', ''));
       for (const i of likte)
         velg.append(
-          new Option((i.serie === id ? '' : '(' + (serie(i.serie)?.navn || i.serie) + ') ') + i.hook, nokkel(i), false, valgt && nokkel(i) === nokkel(valgt)),
+          new Option((i.serie === id ? '' : '(' + (serie(i.serie)?.navn || i.serie) + ') ') + renTittel(i.hook), nokkel(i), false, valgt && nokkel(i) === nokkel(valgt)),
         );
       velg.disabled = !likte.length;
       velg.onchange = () => velg.value && lagrePlan(dag, ideFor(velg.value)?.serie || id, velg.value).catch(() => alert('Kunne ikke lagre planen.'));
@@ -278,7 +309,17 @@ window.studioContent = (() => {
     }
     return a;
   }
+  // Videoer som er planlagt/publisert per dag (ikke A/B-utfall, de har egne dager).
+  let pubDag = {};
+  const serieFor = (v) => data.serier.find((s) => s.navn === v?.publish_playlist)?.navn || null;
   function tegnPlan() {
+    pubDag = {};
+    const iPlan = new Set(Object.values(plan).map((r) => r.idea_key && manus[r.idea_key]?.video_id).filter(Boolean));
+    for (const [vid, p] of Object.entries(publisert)) {
+      const v = videoer[vid];
+      if (!v || v.utfall_av || !p.publish_at || iPlan.has(vid)) continue;
+      pubDag[isoDag(new Date(new Date(p.publish_at).setHours(12, 0, 0, 0)))] = v;
+    }
     const uke = tag('section', null, 'plan');
     const um = utfallsdager();
     uke.append(...dager(7).map((d) => dagKort(d, false, um)));
@@ -372,7 +413,7 @@ window.studioContent = (() => {
     const key = nokkel(ide),
       m = manus[key];
     if (!m || m.status !== 'godkjent') return lesManus(key);
-    const tittel = s.navn + ': ' + ide.hook;
+    const tittel = renTittel(ide.hook);
     let id = m.video_id;
     if (!id) {
       const [rad] = await req('/rest/v1/video_ideas', {
@@ -450,7 +491,7 @@ window.studioContent = (() => {
     const key = nokkel(ide);
     // Tittelen er klikkbar: viser manuset før du bestemmer deg.
     const h = tag('h4'),
-      tittel = knapp(ide.hook, () => ((apen = apen === key ? null : key), tegnIdeer()), 'tittel');
+      tittel = knapp(renTittel(ide.hook), () => ((apen = apen === key ? null : key), tegnIdeer()), 'tittel');
     tittel.setAttribute('aria-expanded', String(apen === key));
     h.append(tittel);
     a.append(h);
@@ -474,8 +515,8 @@ window.studioContent = (() => {
     } else {
       const ja = knapp('👍 Likte', () => stem(key, 'like').catch(feil), '');
       const nei = knapp('👎 Likte ikke', () => stem(key, 'dislike').catch(feil));
-      ja.setAttribute('aria-label', 'Likte: ' + ide.hook);
-      nei.setAttribute('aria-label', 'Likte ikke: ' + ide.hook);
+      ja.setAttribute('aria-label', 'Likte: ' + renTittel(ide.hook));
+      nei.setAttribute('aria-label', 'Likte ikke: ' + renTittel(ide.hook));
       rad.append(ja, nei);
     }
     a.append(rad);
@@ -483,7 +524,7 @@ window.studioContent = (() => {
     return a;
   }
   function tegnIdeer() {
-    const likte = ideer.filter((i) => stemmer[nokkel(i)] === 'like');
+    const likte = ideer.filter((i) => stemmer[nokkel(i)] === 'like' && !ferdig(nokkel(i)));
     $('likedIdeas').replaceChildren(
       ...(likte.length ? likte.map((i) => ideKort(serie(i.serie), i, true)) : [tag('p', 'Ingen ennå. Trykk 👍 på idéer under.')]),
     );
@@ -557,13 +598,6 @@ window.studioContent = (() => {
       figur.append(img);
     }
     $('studioBrand').replaceChildren(tag('h3', 'Faste regler'), regler, tabell(d.profil), tag('h3', 'Figuren'), tag('p', d.figur.tekst), figur);
-    $('studioVideos').replaceChildren(
-      ...d.videoer.map((v) => {
-        const a = tag('article');
-        a.append(tag('h3', v.tittel), tag('p', v.serie + ' · ' + v.versjon), tag('p', v.status), tag('small', v.fil));
-        return a;
-      }),
-    );
     $('studioChannels').replaceChildren(tabell(d.kanaler, ['Kanal/system', 'Status']));
     $('studioDecisions').replaceChildren(tabell(d.beslutninger, ['Dato', 'Beslutning', 'Av']));
   }
@@ -576,7 +610,7 @@ window.studioContent = (() => {
     start.setHours(0, 0, 0, 0);
     const [faste, logg, innst] = await Promise.all([
       req('/rest/v1/studio_costs?select=id,name,nok_per_month&order=created_at').then((r) => r.json()),
-      req('/rest/v1/cost_logs?select=amount_nok,credits&created_at=gte.' + encodeURIComponent(start.toISOString()) + '&limit=5000').then((r) => r.json()),
+      req('/rest/v1/cost_logs?select=amount_nok,credits,created_at&created_at=gte.' + encodeURIComponent(start.toISOString()) + '&limit=5000').then((r) => r.json()),
       req('/rest/v1/settings?select=*').then((r) => r.json()),
     ]);
     const fast = faste.reduce((s, x) => s + Number(x.nok_per_month), 0);
@@ -584,10 +618,14 @@ window.studioContent = (() => {
     const kreditter = logg.reduce((s, x) => s + Number(x.credits || 0), 0);
     const kr = (n) => Math.round(n).toLocaleString('nb-NO') + ' kr';
     $('budget').textContent = kr(fast + variabel) + ' / ' + (innst[0]?.monthly_target_nok ?? '—') + ' kr';
-    // Tallet fra ElevenLabs selv (oppdateres hver 3. time), ellers det motoren har logget denne måneden.
+    // Tallet fra ElevenLabs selv (hentes hver gang Claude lager tale og hver morgen), pluss det
+    // Claude har logget etter at tallet ble hentet, så tallet aldri henger etter.
     const el = innst[0];
     if (el?.elevenlabs_used != null) {
-      $('creditsUsed').textContent = el.elevenlabs_used.toLocaleString('nb-NO') + ' / ' + (el.elevenlabs_limit ?? 40000).toLocaleString('nb-NO');
+      const etter = logg
+        .filter((x) => el.elevenlabs_checked_at && new Date(x.created_at) > new Date(el.elevenlabs_checked_at))
+        .reduce((s, x) => s + Number(x.credits || 0), 0);
+      $('creditsUsed').textContent = (el.elevenlabs_used + etter).toLocaleString('nb-NO') + ' / ' + (el.elevenlabs_limit ?? 40000).toLocaleString('nb-NO');
       $('creditsUsed').title =
         'Hentet fra ElevenLabs ' +
         new Date(el.elevenlabs_checked_at).toLocaleString('nb-NO', {
@@ -638,13 +676,16 @@ window.studioContent = (() => {
     }
   };
 
-  // Hvilke videoer er publisert eller planlagt (nyeste bestilling som ikke feilet).
+  // Status for hver video, regnet fra det som faktisk finnes i databasen:
+  // bestillinger (Claude lager), ferdige videoer, planlagte og publiserte.
+  let status = {};
   async function hentPublisering() {
-    const [vi, sc, jb, pb] = await Promise.all([
-      req('/rest/v1/video_ideas?select=id,title,publish_title,utfall_av,utfall_side').then((r) => r.json()),
+    const [vi, sc, jb, pb, bs] = await Promise.all([
+      req('/rest/v1/video_ideas?select=id,title,publish_title,publish_playlist,utfall_av,utfall_side,created_at').then((r) => r.json()),
       req('/rest/v1/scripts?select=id,video_id').then((r) => r.json()),
-      req('/rest/v1/studio_jobs?select=id,script_id').then((r) => r.json()),
+      req('/rest/v1/studio_jobs?select=id,script_id,created_at&status=eq.done').then((r) => r.json()),
       req('/rest/v1/studio_publish?select=job_id,status,publish_at,created_at&status=neq.failed&order=created_at.desc').then((r) => r.json()),
+      req('/rest/v1/studio_bestilling?select=script_id,status,melding,created_at&order=created_at.desc').then((r) => r.json()),
     ]);
     videoer = Object.fromEntries(vi.map((v) => [v.id, v]));
     const skript = Object.fromEntries(sc.map((x) => [String(x.id), x.video_id]));
@@ -654,6 +695,71 @@ window.studioContent = (() => {
       const vid = jobb[p.job_id];
       if (vid && !publisert[vid]) publisert[vid] = p;
     }
+    status = {};
+    const naa = new Date();
+    for (const j of jb) {
+      const vid = jobb[j.id];
+      if (!vid) continue;
+      const p = publisert[vid];
+      const st = !p ? 'gjennomgang' : p.publish_at && new Date(p.publish_at) <= naa ? 'publisert' : 'planlagt';
+      if (!status[vid] || j.created_at > status[vid].tid) status[vid] = { st, tid: j.created_at };
+    }
+    // En aktiv bestilling vises foran en eldre ferdig video av samme idé.
+    const sett = new Set();
+    for (const b of bs) {
+      const vid = skript[String(b.script_id)];
+      if (!vid || sett.has(vid)) continue;
+      sett.add(vid);
+      if ((b.status === 'ko' || b.status === 'arbeider') && !(status[vid] && status[vid].tid > b.created_at))
+        status[vid] = { st: 'lager', tid: b.created_at, melding: b.melding };
+      else if (b.status === 'feilet' && !status[vid]) status[vid] = { st: 'feilet', tid: b.created_at, melding: b.melding };
+    }
+  }
+  const statusTekst = {
+    lager: ['Claude lager videoen nå', 'status-vent'],
+    gjennomgang: ['Klar til gjennomgang', 'status-vent'],
+    planlagt: ['Planlagt', 'status-vent'],
+    publisert: ['Publisert ✓', 'status-ok'],
+    feilet: ['Bestillingen feilet', 'status-vent'],
+  };
+  function tegnVideoer() {
+    const rader = Object.entries(status)
+      .map(([id, s]) => ({ v: videoer[id], s }))
+      .filter((x) => x.v)
+      .sort((a, b) => {
+        const ta = publisert[a.v.id]?.publish_at || a.s.tid,
+          tb = publisert[b.v.id]?.publish_at || b.s.tid;
+        return String(tb).localeCompare(String(ta));
+      });
+    if (!rader.length) return $('studioVideos').replaceChildren(tag('p', 'Ingen videoer ennå. Bestill en fra planen.'));
+    $('studioVideos').replaceChildren(
+      ...rader.map(({ v, s }) => {
+        const a = tag('article', null, 'videorad');
+        const [tekst, cls] = statusTekst[s.st];
+        a.append(tag('h3', renTittel(v.publish_title || v.title)));
+        const p = publisert[v.id];
+        a.append(p && s.st !== 'lager' ? pubStatus(v.id) : tag('small', tekst + (s.melding && s.st !== 'gjennomgang' ? ': ' + s.melding : ''), cls));
+        if (v.utfall_av) a.append(tag('small', ' · Utfall ' + (v.utfall_side || '') + ' av «' + navnPa(videoer[v.utfall_av]) + '»'));
+        if (s.st !== 'lager') {
+          const rad = tag('div', null, 'stem');
+          rad.append(knapp(s.st === 'gjennomgang' ? 'Se og godkjenn' : 'Åpne video', () => window.studioOpenWork?.({ id: v.id, title: v.title }), ''));
+          a.append(rad);
+        }
+        return a;
+      }),
+    );
+  }
+  // Tallene på forsiden.
+  async function oversikt(request) {
+    req = request;
+    await hentPublisering();
+    const n = (st) => Object.values(status).filter((x) => x.st === st).length;
+    if (data) {
+      tegnVideoer();
+      tegnPlan();
+      tegnIdeer();
+    }
+    return { production: n('lager'), review: n('gjennomgang'), planned: n('planlagt'), published: n('publisert') };
   }
 
   // ---------- Last alt etter innlogging ----------
@@ -666,7 +772,6 @@ window.studioContent = (() => {
         req('/rest/v1/studio_plan?select=*&day=gte.' + isoDag(new Date(Date.now() - 864e5))).then((r) => r.json()),
         req('/rest/v1/studio_ideer?select=*&order=created_at.desc&limit=500').then((r) => r.json()),
         req('/rest/v1/studio_manus?select=*').then((r) => r.json()),
-        hentPublisering().catch(() => null),
       ]);
       const c = Object.fromEntries(innhold.map((r) => [r.key, r.data]));
       if (!c.serier || !c.idebank || !c.studio) throw Error();
@@ -676,6 +781,7 @@ window.studioContent = (() => {
       stemmer = Object.fromEntries(fb.map((r) => [r.idea_key, r.vote]));
       plan = Object.fromEntries(pl.map((r) => [r.day, r]));
       studio(c.studio);
+      tegnVideoer();
       tegnMaler();
       tegnIdeer();
       tegnPlan();
@@ -685,5 +791,5 @@ window.studioContent = (() => {
       $('studioBrand').textContent = 'Kunne ikke laste merkevaredata.';
     }
   }
-  return { vis, kostnader, visSide };
+  return { vis, kostnader, visSide, oversikt, renTittel };
 })();
