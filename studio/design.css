@@ -278,3 +278,32 @@ body.inne main {
   border-radius: 6px;
   background: #08243b;
 }
+#coverDesigns {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 6px 0 10px;
+}
+#coverDesigns button {
+  display: grid;
+  gap: 4px;
+  padding: 4px;
+  background: transparent;
+  border: 1px solid rgba(184, 211, 223, 0.25);
+  color: inherit;
+  font-size: 0.8em;
+}
+#coverDesigns canvas {
+  width: 108px;
+  height: 192px;
+  border-radius: 6px;
+}
+#coverDesigns button[aria-pressed="true"] {
+  border-color: #ffbe00;
+  box-shadow: 0 0 0 2px rgba(255, 190, 0, 0.35);
+}
+#coverPick .liten {
+  margin: 4px 0 6px;
+  font-size: 0.85em;
+  opacity: 0.8;
+}
