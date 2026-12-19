@@ -282,6 +282,17 @@ window.movieEditor = (() => {
       el("publishAt").value =
         d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + "T" + p(d.getHours()) + ":" + p(d.getMinutes());
     }
+    // Feilet før noe ble sendt (f.eks. manglende nøkkel): skjemaet åpnes igjen, så Ali kan prøve på nytt.
+    const sendt = Object.values(order.results || {}).some((r) => r?.ok);
+    if (order.status === "failed" && !sendt) {
+      publishing = null;
+      renderPublish(order);
+      lockPublish(false);
+      el("publishButton").textContent = "Prøv igjen";
+      if (order.thumbnail_ms != null) forsideMs = order.thumbnail_ms;
+      if (active && !el("coverFrames").children.length) lagForsider(active, g, order.thumbnail_ms);
+      return;
+    }
     lockPublish(true);
     el("publishButton").textContent =
       order.status === "done"
@@ -313,7 +324,7 @@ window.movieEditor = (() => {
       Math.round(job.duration || 0) +
       " sek · kontrollsum " +
       job.mp4_sha256.slice(0, 12);
-    const [order] = await rest("studio_publish?job_id=eq." + job.id);
+    const [order] = await rest("studio_publish?job_id=eq." + job.id + "&order=created_at.desc&limit=1");
     if (g !== generation) return;
     // En godkjenning som aldri ble sendt til GitHub (f.eks. nettbrudd), sendes på nytt. Trygt:
     // publiseringen låser raden, så en ekstra start gjør ingenting.
@@ -410,7 +421,7 @@ window.movieEditor = (() => {
     merk();
   }
   // Forsidebilde: fire bilder fra videoen å velge mellom. Sendes til Buffer som thumbnailOffset.
-  async function lagForsider(job, g) {
+  async function lagForsider(job, g, valgt = null) {
     const boks = el("coverFrames");
     boks.replaceChildren();
     if (!videoURL) return;
@@ -426,7 +437,8 @@ window.movieEditor = (() => {
     const varighet = v.duration || job.duration || 0;
     if (!varighet || g !== generation) return;
     const tider = varighet < 8 ? [0.1, 0.35, 0.6, 0.85].map((f) => f * varighet) : [1, 3, varighet * 0.3, varighet * 0.6];
-    forsideMs = Math.round(tider[0] * 1000);
+    forsideMs = valgt ?? Math.round(tider[0] * 1000);
+    if (valgt != null && !tider.some((t) => Math.round(t * 1000) === valgt)) tider.unshift(valgt / 1000);
     for (const t of tider) {
       const ms = Math.round(t * 1000);
       const b = document.createElement("button");
