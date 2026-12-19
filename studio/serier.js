@@ -259,6 +259,7 @@ window.studioContent = (() => {
           publish_title: m.publish_title || null,
           publish_body: m.publish_body || null,
           publish_playlist: s.navn,
+          publish_alternativer: m.publish_alternativer || null,
         }),
       }).then((r) => r.json());
       id = rad.id;
