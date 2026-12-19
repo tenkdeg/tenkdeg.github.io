@@ -4,7 +4,9 @@
 // privat lagringsbøtte. Ingenting her bruker Netlify.
 window.movieEditor = (() => {
   const bucket = "studio";
-  let generation = 0,
+  let publishTimer,
+    publishing = null,
+    generation = 0,
     timer,
     info,
     active,
@@ -31,6 +33,11 @@ window.movieEditor = (() => {
     for (const id of ["movieFile", "srtFile"]) el(id).removeAttribute("href");
     if (subtitleURL) URL.revokeObjectURL(subtitleURL);
     videoURL = subtitleURL = null;
+    clearTimeout(publishTimer);
+    publishing = null;
+    el("publishForm").hidden = true;
+    el("publishResults").replaceChildren();
+    el("publishMessage").textContent = "";
   }
   function clear() {
     generation++;
@@ -193,7 +200,175 @@ window.movieEditor = (() => {
         " sek";
     }
     busy(false);
+    await showPublish(job, g);
   }
+
+  // Publisering: Ali godkjenner nøyaktig denne filen (sha256), og den sendes til valgte kanaler via Buffer.
+  const kanalNavn = {
+    youtube: "YouTube",
+    tiktok: "TikTok",
+    instagram: "Instagram",
+  };
+  const kanalBokser = () => ["pubYoutube", "pubTiktok", "pubInstagram"].map(el);
+  function lockPublish(locked) {
+    for (const id of [
+      "publishTitle",
+      "publishBody",
+      "publishPlaylist",
+      "publishButton",
+    ])
+      el(id).disabled = locked;
+    for (const b of [
+      ...kanalBokser(),
+      ...document.querySelectorAll('[name="publishWhen"]'),
+    ])
+      b.disabled = locked;
+  }
+  function renderPublish(order) {
+    el("publishMessage").textContent = order.message;
+    const items = order.channels.map((t) => {
+      const r = order.results?.[t];
+      const li = document.createElement("li");
+      li.append(kanalNavn[t] + ": ");
+      if (!r)
+        li.append(
+          order.status === "running" || order.status === "queued"
+            ? "venter …"
+            : "ikke sendt",
+        );
+      else if (!r.ok) li.append("feilet (" + r.feil + ")");
+      else {
+        li.append(
+          order.share_now
+            ? r.lenke
+              ? "publisert "
+              : "sendt til Buffer "
+            : "lagt i køen ",
+        );
+        if (r.lenke && /^https:\/\//.test(r.lenke)) {
+          const a = document.createElement("a");
+          a.href = r.lenke;
+          a.target = "_blank";
+          a.rel = "noopener noreferrer";
+          a.textContent = "Åpne ↗";
+          li.append(a);
+        }
+        if (r.spilleliste) li.append(" · " + r.spilleliste);
+      }
+      return li;
+    });
+    el("publishResults").replaceChildren(...items);
+  }
+  async function trackPublish(order, g) {
+    if (g !== generation) return;
+    publishing = order;
+    el("publishTitle").value = order.title;
+    el("publishBody").value = order.body;
+    el("publishPlaylist").value = order.playlist || "";
+    for (const b of kanalBokser()) b.checked = order.channels.includes(b.value);
+    document.querySelector(
+      '[name="publishWhen"][value="' +
+        (order.share_now ? "now" : "queue") +
+        '"]',
+    ).checked = true;
+    lockPublish(true);
+    el("publishButton").textContent =
+      order.status === "done" ? "Publisert" : "Godkjent";
+    renderPublish(order);
+    if (["queued", "running"].includes(order.status))
+      publishTimer = setTimeout(async () => {
+        try {
+          const [next] = await rest("studio_publish?id=eq." + order.id);
+          if (next) await trackPublish(next, g);
+        } catch (e) {
+          if (g === generation) el("publishMessage").textContent = e.message;
+        }
+      }, 5000);
+  }
+  async function showPublish(job, g) {
+    if (job.mode !== "martin" || !job.mp4_sha256) {
+      el("publishForm").hidden = true;
+      return;
+    }
+    el("publishForm").hidden = false;
+    el("publishFile").textContent =
+      "Fil: " +
+      (job.title || "utkast") +
+      " · " +
+      Math.round(job.duration || 0) +
+      " sek · kontrollsum " +
+      job.mp4_sha256.slice(0, 12);
+    const [order] = await rest("studio_publish?job_id=eq." + job.id);
+    if (g !== generation) return;
+    // En godkjenning som aldri ble sendt til GitHub (f.eks. nettbrudd), sendes på nytt. Trygt:
+    // publiseringen låser raden, så en ekstra start gjør ingenting.
+    if (order?.status === "queued" && !order.message.startsWith("Sendt"))
+      return trackPublish(
+        { ...order, ...(await engine("publish", order.id).catch(() => ({}))) },
+        g,
+      );
+    if (order) return trackPublish(order, g);
+    lockPublish(false);
+    el("publishButton").textContent = "Godkjenn og publiser";
+    if (!el("publishTitle").value) el("publishTitle").value = job.title || "";
+  }
+  el("publishForm").onsubmit = async (e) => {
+    e.preventDefault();
+    const g = generation,
+      job = active;
+    if (!job?.mp4_sha256 || publishing) return;
+    const channels = kanalBokser()
+      .filter((b) => b.checked)
+      .map((b) => b.value);
+    const title = el("publishTitle").value.trim(),
+      body = el("publishBody").value.trim(),
+      playlist = el("publishPlaylist").value || null,
+      shareNow =
+        document.querySelector('[name="publishWhen"]:checked').value === "now";
+    if (!title) return (el("publishMessage").textContent = "Skriv en tittel.");
+    if (!channels.length)
+      return (el("publishMessage").textContent = "Velg minst én kanal.");
+    if (
+      !confirm(
+        (shareNow ? "Publisere NÅ" : "Legge i Buffer-køen") +
+          " til " +
+          channels.map((t) => kanalNavn[t]).join(", ") +
+          "?\n\nTittel: " +
+          title +
+          "\nFil: kontrollsum " +
+          job.mp4_sha256.slice(0, 12) +
+          "\n\nDette kan ikke angres fra panelet.",
+      )
+    )
+      return;
+    lockPublish(true);
+    el("publishMessage").textContent = "Lagrer godkjenningen …";
+    try {
+      const [order] = await rest("studio_publish", {
+        method: "POST",
+        headers: { Prefer: "return=representation" },
+        body: JSON.stringify({
+          job_id: job.id,
+          mp4_sha256: job.mp4_sha256,
+          title,
+          body,
+          channels,
+          playlist,
+          share_now: shareNow,
+        }),
+      });
+      if (g !== generation) return;
+      await trackPublish(
+        { ...order, ...(await engine("publish", order.id)) },
+        g,
+      );
+    } catch (err) {
+      if (g !== generation) return;
+      lockPublish(false);
+      el("publishMessage").textContent =
+        err.message || "Kunne ikke starte publiseringen.";
+    }
+  };
   async function start(mode) {
     const g = generation;
     if (!info?.approved) return;

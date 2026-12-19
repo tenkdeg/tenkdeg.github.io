@@ -195,3 +195,25 @@ body {
 #seriesWeek article strong { font-size: 1em; margin-bottom: 4px; }
 #studioVideos article { margin: 10px 0; }
 #studioVideos h3 { margin: 0 0 6px; }
+#publishForm .choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+}
+#publishForm .choices label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0;
+}
+#publishForm .choices input {
+  width: auto;
+  margin: 0;
+}
+#publishResults {
+  padding-left: 20px;
+  line-height: 1.6;
+}
+#publishResults a {
+  color: #ffbe00;
+}
