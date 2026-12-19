@@ -193,9 +193,18 @@ window.studioContent = (() => {
       .sort((x, y) => (x.utfall_side || '').localeCompare(y.utfall_side || ''));
     const frist = new Date(new Date(u.start).getTime() + 48 * 36e5);
     a.append(tag('p', (u.nr === 1 ? 'Utfallet med flest stemmer fra «' : 'Det andre utfallet fra «') + navnPa(u.valg) + '».'));
-    const pub = kand.map((x) => [x, pubStatus(x.id)]).find(([, st]) => st);
-    if (pub) {
-      a.append(tag('p', 'Utfall ' + (pub[0].utfall_side || '') + ': ' + navnPa(pub[0])), pub[1]);
+    // Utfall 1 = det som publiseres først, utfall 2 = det andre. Hver dag viser bare sitt eget.
+    const bestilt = kand.filter((x) => publisert[x.id]).sort((x, y) => new Date(publisert[x.id].publish_at || 0) - new Date(publisert[y.id].publish_at || 0));
+    const egen = u.nr === 1 ? bestilt[0] : bestilt[1] || (bestilt.length === 1 ? kand.find((x) => x !== bestilt[0]) : null);
+    if (egen && publisert[egen.id]) {
+      a.append(tag('p', 'Utfall ' + (egen.utfall_side || '') + ': ' + navnPa(egen)), pubStatus(egen.id));
+      return a;
+    }
+    if (egen) {
+      a.append(tag('p', 'Utfall ' + (egen.utfall_side || '') + ': ' + navnPa(egen)), tag('small', 'Ikke planlagt ennå.', 'status-vent'));
+      const rad = tag('div', null, 'stem');
+      rad.append(knapp('Åpne utfall ' + (egen.utfall_side || ''), () => window.studioOpenWork?.({ id: egen.id, title: egen.title }), ''));
+      a.append(rad);
       return a;
     }
     if (u.nr === 1)
