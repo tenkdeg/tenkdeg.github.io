@@ -11,7 +11,8 @@ window.movieEditor = (() => {
     info,
     active,
     videoURL,
-    subtitleURL;
+    subtitleURL,
+    forsideMs = null; // valgt forsidebilde (ms fra start)
   const message = (text) => (el("engineMessage").textContent = text);
   const uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
   const running = (job) => ["queued", "running"].includes(job?.status);
@@ -39,6 +40,8 @@ window.movieEditor = (() => {
     el("publishResults").replaceChildren();
     el("publishMessage").textContent = "";
     for (const id of ["publishTitle", "publishBody", "publishPlaylist"]) el(id).value = "";
+    for (const id of ["titleChoices", "bodyChoices", "coverFrames"]) el(id).replaceChildren();
+    forsideMs = null;
   }
   function clear() {
     generation++;
@@ -221,6 +224,7 @@ window.movieEditor = (() => {
     ])
       el(id).disabled = locked;
     for (const b of [
+      ...document.querySelectorAll("#publishForm .forslag button, #coverFrames button"),
       ...kanalBokser(),
       ...document.querySelectorAll('[name="publishWhen"]'),
     ])
@@ -327,6 +331,9 @@ window.movieEditor = (() => {
       el("publishTitle").value = f.title;
       el("publishBody").value = f.body;
       if (f.playlist) el("publishPlaylist").value = f.playlist;
+      visValg("titleChoices", "publishTitle", f.titler);
+      visValg("bodyChoices", "publishBody", f.beskrivelser);
+      lagForsider(job, g);
     }
     if (!el("publishAt").value) el("publishAt").value = forslagTid();
   }
@@ -355,7 +362,16 @@ window.movieEditor = (() => {
     const tittel = video?.title || job.title || "";
     const serie = serieNavn.find((n) => tittel.startsWith(n + ":")) || "";
     const playlist = video?.publish_playlist || serie;
-    if (video?.publish_title) return { title: video.publish_title, body: video.publish_body || "", playlist };
+    const alt = video?.publish_alternativer || {};
+    const unike = (...l) => [...new Set(l.flat().filter(Boolean))];
+    if (video?.publish_title)
+      return {
+        title: video.publish_title,
+        body: video.publish_body || "",
+        playlist,
+        titler: unike(video.publish_title, alt.titler || []),
+        beskrivelser: unike(video.publish_body, alt.beskrivelser || []),
+      };
     // Utkast: idéens hook i vanlig setningsform, to første setninger og kildene.
     let t = serie ? tittel.slice(serie.length + 1).trim() : tittel;
     if (t === t.toUpperCase()) t = t.toLowerCase().replace(/(^|[.?!]\s+)(\p{L})/gu, (_, a, b) => a + b.toUpperCase());
@@ -370,6 +386,72 @@ window.movieEditor = (() => {
       .filter(Boolean)
       .join("\n\n");
     return { title: t.slice(0, 100), body: body.slice(0, 2200), playlist };
+  }
+  // Viser forslagene som knapper. Et klikk fyller feltet; Ali kan fortsatt skrive om teksten.
+  function visValg(boksId, feltId, liste = []) {
+    const boks = el(boksId);
+    boks.replaceChildren();
+    if (liste.length < 2) return;
+    const merk = () => {
+      for (const b of boks.children) b.setAttribute("aria-pressed", String(b.dataset.tekst === el(feltId).value));
+    };
+    liste.forEach((tekst, i) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.dataset.tekst = tekst;
+      b.textContent = (i + 1) + ". " + (tekst.length > 140 ? tekst.slice(0, 140).trim() + " …" : tekst);
+      b.onclick = () => {
+        el(feltId).value = tekst;
+        merk();
+      };
+      boks.append(b);
+    });
+    el(feltId).addEventListener("input", merk);
+    merk();
+  }
+  // Forsidebilde: fire bilder fra videoen å velge mellom. Sendes til Buffer som thumbnailOffset.
+  async function lagForsider(job, g) {
+    const boks = el("coverFrames");
+    boks.replaceChildren();
+    if (!videoURL) return;
+    const v = document.createElement("video");
+    v.muted = true;
+    v.preload = "auto";
+    v.crossOrigin = "anonymous";
+    v.src = videoURL;
+    await new Promise((ok, feil) => {
+      v.onloadedmetadata = ok;
+      v.onerror = feil;
+    }).catch(() => null);
+    const varighet = v.duration || job.duration || 0;
+    if (!varighet || g !== generation) return;
+    const tider = varighet < 8 ? [0.1, 0.35, 0.6, 0.85].map((f) => f * varighet) : [1, 3, varighet * 0.3, varighet * 0.6];
+    forsideMs = Math.round(tider[0] * 1000);
+    for (const t of tider) {
+      const ms = Math.round(t * 1000);
+      const b = document.createElement("button");
+      b.type = "button";
+      b.setAttribute("aria-pressed", String(ms === forsideMs));
+      b.setAttribute("aria-label", "Bilde ved " + t.toFixed(1).replace(".", ",") + " sek");
+      const c = document.createElement("canvas");
+      c.width = 108;
+      c.height = 192;
+      b.append(c, document.createTextNode(t.toFixed(1).replace(".", ",") + " s"));
+      b.onclick = () => {
+        forsideMs = ms;
+        for (const x of boks.children) x.setAttribute("aria-pressed", String(x === b));
+      };
+      boks.append(b);
+      await new Promise((ok) => {
+        v.onseeked = ok;
+        v.currentTime = t;
+        setTimeout(ok, 4000);
+      });
+      if (g !== generation) return;
+      try {
+        c.getContext("2d").drawImage(v, 0, 0, c.width, c.height);
+      } catch {}
+    }
   }
   // Forslag: neste dag kl. 18 (Ali velger selv; feltet kan endres fritt).
   function forslagTid() {
@@ -438,6 +520,7 @@ window.movieEditor = (() => {
           playlist,
           share_now: shareNow,
           publish_at: publishAt ? publishAt.toISOString() : null,
+          thumbnail_ms: forsideMs,
         }),
       });
       if (g !== generation) return;

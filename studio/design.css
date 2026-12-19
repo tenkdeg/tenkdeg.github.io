@@ -226,3 +226,55 @@ body.inne main {
     margin-left: auto;
   }
 }
+
+/* Forslag til tittel/beskrivelse og forsidebilde i «Godkjenn og publiser» */
+#publishForm .forslag {
+  display: grid;
+  gap: 6px;
+  margin: 4px 0 8px;
+}
+#publishForm .forslag button {
+  text-align: left;
+  white-space: pre-line;
+  font-weight: 500;
+  background: rgba(255, 241, 217, 0.06);
+  color: var(--krem, #fff1d9);
+  border: 1px solid rgba(184, 211, 223, 0.25);
+  padding: 8px 10px;
+  max-height: 7.5em;
+  overflow: hidden;
+}
+#publishForm .forslag button[aria-pressed="true"],
+#coverFrames button[aria-pressed="true"] {
+  border-color: #ffbe00;
+  box-shadow: 0 0 0 2px rgba(255, 190, 0, 0.35);
+}
+#coverPick {
+  border: 1px solid rgba(184, 211, 223, 0.25);
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+#coverPick p {
+  margin: 0 0 8px;
+  font-size: 0.9em;
+}
+#coverFrames {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+#coverFrames button {
+  display: grid;
+  gap: 4px;
+  padding: 4px;
+  background: transparent;
+  border: 1px solid rgba(184, 211, 223, 0.25);
+  color: inherit;
+  font-size: 0.8em;
+}
+#coverFrames canvas {
+  width: 72px;
+  height: 128px;
+  border-radius: 6px;
+  background: #08243b;
+}
