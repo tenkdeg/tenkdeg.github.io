@@ -5,6 +5,47 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="robots" content="noindex, nofollow" />
     <meta name="referrer" content="no-referrer" />
+    <meta name="panel-versjon" content="947126a9c0" />
+    <script id="versjonssjekk">
+      // Nettleseren kan vise en lagret, gammel versjon av panelet. Siden spør derfor etter
+      // nyeste versjonsnummer (versjon.txt, aldri fra lager). Ved åpning byttes siden med én
+      // gang. Står fanen åpen lenge, vises et tydelig banner i stedet, så ingen tekst du
+      // skriver på, forsvinner.
+      (() => {
+        const v = document.querySelector('meta[name="panel-versjon"]').content;
+        if (v === "dev") return;
+        const ny = () => location.pathname + "?v=" + Date.now() + location.hash;
+        const banner = () => {
+          if (document.getElementById("nyVersjon")) return;
+          const b = document.createElement("button");
+          b.id = "nyVersjon";
+          b.type = "button";
+          b.textContent = "Det finnes en ny versjon av panelet. Trykk her for å oppdatere.";
+          b.style.cssText =
+            "position:fixed;top:0;left:0;right:0;z-index:9999;padding:14px;border:0;" +
+            "background:#ffbe00;color:#08243b;font:700 16px system-ui;cursor:pointer";
+          b.onclick = () => location.replace(ny());
+          document.body.prepend(b);
+        };
+        const sjekk = (forste) =>
+          fetch("versjon.txt?t=" + Date.now(), { cache: "no-store" })
+            .then((r) => (r.ok ? r.text() : ""))
+            .then((siste) => {
+              siste = siste.trim();
+              if (!/^[0-9a-f]{10}$/.test(siste) || siste === v) return;
+              if (forste && sessionStorage.getItem("panelForsok") !== siste) {
+                sessionStorage.setItem("panelForsok", siste);
+                location.replace(ny());
+              } else if (document.body) banner();
+            })
+            .catch(() => {});
+        sjekk(true);
+        document.addEventListener("visibilitychange", () => {
+          if (!document.hidden) sjekk(false);
+        });
+        setInterval(() => sjekk(false), 5 * 60 * 1000);
+      })();
+    </script>
     <title>Tenk Deg Studio</title>
     <link rel="icon" href="favicon.ico" sizes="48x48" />
     <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png" />
@@ -232,8 +273,8 @@
         line-height: 1.5;
       }
     </style>
-    <link rel="stylesheet" href="editor.css?v=24fce8314f" />
-    <link rel="stylesheet" href="design.css?v=24fce8314f" />
+    <link rel="stylesheet" href="editor.css?v=9ac435c832" />
+    <link rel="stylesheet" href="design.css?v=9ac435c832" />
   </head>
   <body>
     <main>
@@ -321,7 +362,7 @@
             <li>Trykk på navnet til en idé for å lese manuset. Rett det du vil.</li>
             <li>Trykk «👍 Lik og godkjenn manus» hvis du vil ha den. 👎 tar bort idéen og viser neste.</li>
             <li>Velg en likt idé på en dag i planen. Trykk «Fjern» for å bytte.</li>
-            <li>Når manuset er godkjent, trykker du «Lag video» på dagen.</li>
+            <li>Når manuset er godkjent, trykker du «Bestill video» på dagen.</li>
           </ol>
           <p>Nye idéer med ferdig manus kommer hver morgen kl. 07, både mine egne og idéer inspirert av videoer som går godt akkurat nå.</p>
           <h3>De neste 14 dagene</h3>
@@ -367,7 +408,7 @@
             <article>Totalt mot budsjett<strong id="budget">—</strong></article>
             <article>Martin-kreditter brukt<strong id="creditsUsed">—</strong></article>
           </section>
-          <p>Panelet ser ikke kontoutskriftene dine. Det vet bare det som står her: faste abonnementer du skriver inn, og kostnader motoren registrerer selv (eventuelle betalte bilder). Martin-kreditter hentes direkte fra ElevenLabs hver 3. time, så tallet er det samme som på elevenlabs.io.</p>
+          <p>Panelet ser ikke kontoutskriftene dine. Det vet bare det som står her: faste abonnementer du skriver inn, og kostnader motoren registrerer selv (eventuelle betalte bilder). Martin-kreditter hentes direkte fra ElevenLabs hver morgen og hver gang Claude lager en video, så tallet er det samme som på elevenlabs.io.</p>
           <h3>Faste abonnementer</h3>
           <div id="costList"></div>
           <form id="costForm">
@@ -380,8 +421,8 @@
         </div>
 
         <div class="view" data-view="hjem">
-        <h2 id="workspace">Lag video</h2>
-        <p id="selectedVideo">Velg «Lag video» på en idé for å begynne.</p>
+        <h2 id="workspace">Bestill video</h2>
+        <p id="selectedVideo">Velg «Bestill video» på en idé for å begynne.</p>
         <div id="work" hidden>
           <form id="sourceForm">
             <h3>1. Sjekk fakta</h3>
@@ -477,7 +518,7 @@
           <article id="editor">
             <div>
               <small>03 &nbsp; / &nbsp; VIDEO</small>
-              <h3>Lag video</h3>
+              <h3>Bestill video</h3>
               <p>
                 Velg manusversjonen, trykk «Godkjenn manus» og deretter
                 «Bestill video». Claude lager stemme, bilder og undertekster,
@@ -511,9 +552,6 @@
                 Godkjenn manus
               </button>
               <button id="makeMovie" disabled>Bestill video</button>
-              <button class="secondary" id="silentMovie" disabled hidden>
-                Lag lydløs prøve
-              </button>
               <progress id="progress" max="100" hidden></progress>
               <p id="engineMessage" role="status" aria-live="polite"></p>
               <button id="retryMovie" class="secondary" hidden>
@@ -855,7 +893,7 @@
             card.append(btn);
           }
           const work = document.createElement("button");
-          work.textContent = "Lag video";
+          work.textContent = "Bestill video";
           work.onclick = () => openWork(row);
           card.append(work);
           el("ideaList").append(card);
@@ -942,7 +980,7 @@
         workSeq++;
         el("work").hidden = true;
         el("selectedVideo").textContent =
-          "Velg «Lag video» på en idé for å begynne.";
+          "Velg «Bestill video» på en idé for å begynne.";
         el("sourceForm").reset();
         el("scriptForm").reset();
         el("sourceList").replaceChildren();
@@ -1530,8 +1568,8 @@
         }
       };
     </script>
-    <script src="editor.js?v=24fce8314f"></script>
-    <script src="serier.js?v=24fce8314f"></script>
+    <script src="editor.js?v=9ac435c832"></script>
+    <script src="serier.js?v=9ac435c832"></script>
     <script>
       restore();
     </script>
