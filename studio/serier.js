@@ -51,20 +51,11 @@ window.studioContent = (() => {
   function visSide(navn) {
     if (!document.querySelector('.view[data-view="' + navn + '"]')) navn = 'hjem';
     for (const v of document.querySelectorAll('.view')) v.hidden = v.dataset.view !== navn;
-    for (const a of document.querySelectorAll('#menu a')) a.toggleAttribute('aria-current', a.dataset.view === navn);
-    if (a11yMenu()) lukkMeny();
+    for (const a of document.querySelectorAll('#menu a'))
+      if (a.dataset.view === navn) a.setAttribute('aria-current', 'page');
+      else a.removeAttribute('aria-current');
     window.scrollTo(0, 0);
   }
-  const a11yMenu = () => !$('menu').hidden;
-  function lukkMeny() {
-    $('menu').hidden = true;
-    $('menuButton').setAttribute('aria-expanded', 'false');
-  }
-  $('menuButton').onclick = () => {
-    const apen = $('menu').hidden;
-    $('menu').hidden = !apen;
-    $('menuButton').setAttribute('aria-expanded', String(apen));
-  };
   document.addEventListener('click', (e) => {
     const a = e.target.closest('a[data-view]');
     if (!a) return;
@@ -191,7 +182,7 @@ window.studioContent = (() => {
       boks = tag('div', null, 'manus');
     boks.id = 'manus-' + key;
     if (!m) {
-      boks.append(tag('p', 'Manuset skrives ved neste påfyll kl. 07. Vil du ha det før, si fra i chatten.', 'tom'));
+      boks.append(tag('p', 'Manuset til denne idéen er ikke skrevet ennå. Det kommer ved neste påfyll kl. 07, eller si fra i chatten.', 'tom'));
       return boks;
     }
     const felt = tag('textarea');
@@ -232,6 +223,14 @@ window.studioContent = (() => {
     };
     if (m.video_id) boks.append(tag('p', 'Videoen er påbegynt. Endringer i manus gjør du nå i arbeidsrommet på forsiden.'));
     else if (m.status === 'godkjent') rad.append(knapp('Angre godkjenning', lagre('utkast')));
+    else if (stemmer[key] !== 'like')
+      rad.append(
+        knapp('👍 Lik og godkjenn manus', async () => {
+          await lagre('godkjent')();
+          if (manus[key]?.status === 'godkjent') await stem(key, 'like').catch(() => (melding.textContent = 'Kunne ikke lagre 👍.'));
+        }, ''),
+        knapp('Lagre endringer', lagre('utkast')),
+      );
     else rad.append(knapp('Godkjenn manus', lagre('godkjent'), ''), knapp('Lagre endringer', lagre('utkast')));
     boks.append(rad, melding);
     return boks;
@@ -292,15 +291,20 @@ window.studioContent = (() => {
   }
   function ideKort(s, ide, likt) {
     const a = tag('article', null, 'ide');
-    a.append(tag('h4', ide.hook));
+    const key = nokkel(ide);
+    // Tittelen er klikkbar: viser manuset før du bestemmer deg.
+    const h = tag('h4'),
+      tittel = knapp(ide.hook, () => ((apen = apen === key ? null : key), tegnIdeer()), 'tittel');
+    tittel.setAttribute('aria-expanded', String(apen === key));
+    h.append(tittel);
+    a.append(h);
     if (likt) a.append(tag('small', s.navn));
     if (ide.a) a.append(tag('p', 'A: ' + ide.a + ' · B: ' + ide.b));
     if (ide.variant) a.append(tag('p', 'Variant: ' + ide.variant));
     if (ide.fakta) a.append(tag('p', ide.fakta));
     if (ide.inspirasjon) a.append(tag('small', 'Inspirert av: ' + ide.inspirasjon));
     const rad = tag('div', null, 'stem');
-    const key = nokkel(ide),
-      feil = () => alert('Kunne ikke lagre. Prøv igjen.');
+    const feil = () => alert('Kunne ikke lagre. Prøv igjen.');
     if (likt) {
       a.append(manusStatus(key));
       const m = manus[key];
@@ -319,6 +323,7 @@ window.studioContent = (() => {
       rad.append(ja, nei);
     }
     a.append(rad);
+    if (apen === key) a.append(manusBoks(key));
     return a;
   }
   function tegnIdeer() {
