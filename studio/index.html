@@ -126,6 +126,27 @@
       .stem button {
         margin: 4px 0;
       }
+      .manus textarea {
+        min-height: 220px;
+        margin: 8px 0 4px;
+      }
+      .manus a {
+        color: #ffbe00;
+      }
+      .manus ul {
+        font-size: 13px;
+        padding-left: 18px;
+      }
+      .status-ok {
+        color: #7fe0c4;
+      }
+      .status-vent {
+        color: #ffbe00;
+      }
+      .plandag .stem button {
+        padding: 6px 10px;
+        font-size: 13px;
+      }
       textarea,
       select {
         display: block;
@@ -239,7 +260,13 @@
 
         <div class="view" data-view="planlegg" hidden>
           <h2 id="series">Planlegg og idéer</h2>
-          <p>Hver dag har en fast serie. Velg en idé du har likt, så står planen klar. Trykk 👍 på idéer du liker og 👎 på dem du ikke liker. Da kommer neste idé fram.</p>
+          <ol class="forklaring">
+            <li>Trykk 👍 på idéer du liker. 👎 tar bort idéen og viser neste.</li>
+            <li>Jeg skriver manus til idéene du har likt hver morgen kl. 07. Les, rett og trykk «Godkjenn manus».</li>
+            <li>Velg en likt idé på en dag i planen. Trykk «Fjern» for å bytte.</li>
+            <li>Når manuset er godkjent, trykker du «Lag video» på dagen.</li>
+          </ol>
+          <p>Nye idéer kommer hver morgen kl. 07, både mine egne og idéer inspirert av videoer som går godt akkurat nå.</p>
           <h3>De neste 14 dagene</h3>
           <div id="planDays"></div>
           <h3>Likte idéer</h3>
@@ -856,6 +883,12 @@
         a.append(h, p);
         parent.append(a);
       }
+      // Brukes av planen: åpner arbeidsrommet for en idé som er laget fra et godkjent manus.
+      window.studioOpenWork = async (row) => {
+        offset = 0;
+        await safeList();
+        await openWork(row);
+      };
       async function openWork(row) {
         clearWork();
         selected = row.id;

@@ -1,7 +1,8 @@
 'use strict';
 // Meny, planlegging, idéer med 👍/👎, merkevare, kanaler, beslutninger og kostnader.
 // Alt innhold hentes fra Supabase etter innlogging (studio_content, studio_plan,
-// studio_idea_feedback, studio_costs, cost_logs), slik at ingenting ligger åpent på GitHub Pages.
+// studio_idea_feedback, studio_ideer, studio_manus, studio_costs, cost_logs), slik at ingenting
+// ligger åpent på GitHub Pages. Nye idéer og manusutkast skrives av den daglige Claude-oppgaven kl. 07.
 window.studioContent = (() => {
   const $ = (id) => document.getElementById(id);
   const tag = (name, text, cls) => {
@@ -39,8 +40,10 @@ window.studioContent = (() => {
     data = null,
     ideer = [],
     stemmer = {},
-    plan = {};
-  const nokkel = (i) => i.serie + ':' + i.nr;
+    plan = {},
+    manus = {},
+    apen = null;
+  const nokkel = (i) => i.serie + ':' + (i.nr ?? i.id);
   const serie = (id) => data.serier.find((s) => s.id === id);
   const ideFor = (key) => ideer.find((i) => nokkel(i) === key);
 
@@ -70,24 +73,6 @@ window.studioContent = (() => {
     visSide(a.dataset.view);
   });
   visSide(location.hash.slice(1) || 'hjem');
-
-  // ---------- Bruk en idé: fyll ut skjemaet på forsiden ----------
-  function bruk(s, ide) {
-    const form = $('ideaForm');
-    if (!form) return;
-    form.reset();
-    $('ideaTitle').value = s.navn + ': ' + ide.hook;
-    $('topic').value = tema[s.id] || 'Fakta';
-    const deler = [ide.hook];
-    if (ide.a) deler.push('A: ' + ide.a, 'B: ' + ide.b);
-    if (ide.fakta) deler.push('Fakta: ' + ide.fakta);
-    $('hook').value = deler.join('\n');
-    $('ending').value = (s.slutt.match(/«[^»]+»/) || [s.slutt])[0];
-    $('formTitle').textContent = 'Ny videoidé fra planen. Trykk «Lagre utkast».';
-    visSide('hjem');
-    history.replaceState(null, '', '#hjem');
-    form.scrollIntoView();
-  }
 
   // ---------- Plan ----------
   const isoDag = (d) => d.toISOString().slice(0, 10);
@@ -121,6 +106,19 @@ window.studioContent = (() => {
     plan[dag] = rad;
     tegnPlan();
   }
+  function manusStatus(key) {
+    const m = manus[key];
+    if (!m) return tag('small', 'Manus: skrives ved neste påfyll kl. 07', 'status-vent');
+    if (m.status === 'godkjent') return tag('small', m.video_id ? 'Video påbegynt ✓' : 'Manus godkjent ✓', 'status-ok');
+    return tag('small', 'Manus klart: les og godkjenn', 'status-vent');
+  }
+  function lesManus(key) {
+    apen = key;
+    tegnIdeer();
+    visSide('planlegg');
+    history.replaceState(null, '', '#planlegg');
+    document.getElementById('manus-' + CSS.escape(key))?.scrollIntoView({ block: 'center' });
+  }
   function dagKort(d, full) {
     const dag = isoDag(d),
       { id, utfall } = dagensSerie(d),
@@ -133,17 +131,35 @@ window.studioContent = (() => {
     }
     const valgt = plan[dag]?.idea_key ? ideFor(plan[dag].idea_key) : null;
     if (valgt) {
-      a.append(tag('p', valgt.hook));
-      if (s) a.append(knapp('Lag video', () => bruk(s, valgt), ''));
+      const key = nokkel(valgt),
+        m = manus[key],
+        rad = tag('div', null, 'stem');
+      a.append(tag('p', valgt.hook), manusStatus(key));
+      if (s && m?.status === 'godkjent') rad.append(knapp('Lag video', () => lagVideo(s, valgt).catch(() => alert('Kunne ikke lage videoen. Prøv igjen.')), ''));
+      else if (m) rad.append(knapp('Les manus', () => lesManus(key), ''));
+      rad.append(
+        knapp('Fjern', () => {
+          if (confirm('Fjerne «' + valgt.hook + '» fra ' + dag + '? Idéen blir liggende under «Likte idéer».'))
+            lagrePlan(dag, id, null).catch(() => alert('Kunne ikke fjerne.'));
+        }),
+      );
+      a.append(rad);
     } else a.append(tag('p', 'Ingen idé valgt ennå.', 'tom'));
+    if (!full && !valgt) {
+      const b = knapp('Velg idé', () => {
+        visSide('planlegg');
+        history.replaceState(null, '', '#planlegg');
+      });
+      a.append(b);
+    }
     if (full) {
       const likte = ideer.filter((i) => i.serie === id && stemmer[nokkel(i)] === 'like');
       const velg = tag('select');
       velg.setAttribute('aria-label', 'Velg idé for ' + dag);
-      velg.append(new Option(likte.length ? 'Velg en likt idé …' : 'Lik en idé i denne serien først', ''));
+      velg.append(new Option(likte.length ? (valgt ? 'Bytt til en annen likt idé …' : 'Velg en likt idé …') : 'Lik en idé i denne serien først', ''));
       for (const i of likte) velg.append(new Option(i.hook, nokkel(i), false, valgt && nokkel(i) === nokkel(valgt)));
       velg.disabled = !likte.length;
-      velg.onchange = () => lagrePlan(dag, id, velg.value).catch(() => alert('Kunne ikke lagre planen.'));
+      velg.onchange = () => velg.value && lagrePlan(dag, id, velg.value).catch(() => alert('Kunne ikke lagre planen.'));
       a.append(velg);
     }
     return a;
@@ -155,6 +171,106 @@ window.studioContent = (() => {
     const to = tag('section', null, 'plan');
     to.append(...dager(14).map((d) => dagKort(d, true)));
     $('planDays').replaceChildren(to);
+  }
+
+  // ---------- Manus ----------
+  const ord = (t) => (t.trim() ? t.trim().split(/\s+/).length : 0);
+  const sekunder = (t) => Math.ceil((ord(t) / 135) * 60);
+  async function lagreManus(key, narration, status) {
+    const r = await req('/rest/v1/studio_manus?idea_key=eq.' + encodeURIComponent(key), {
+      method: 'PATCH',
+      headers: { Prefer: 'return=representation' },
+      body: JSON.stringify({ narration, status, updated_at: new Date().toISOString() }),
+    });
+    const rows = await r.json();
+    if (rows.length !== 1) throw Error();
+    manus[key] = rows[0];
+  }
+  function manusBoks(key) {
+    const m = manus[key],
+      boks = tag('div', null, 'manus');
+    boks.id = 'manus-' + key;
+    if (!m) {
+      boks.append(tag('p', 'Manuset skrives ved neste påfyll kl. 07. Vil du ha det før, si fra i chatten.', 'tom'));
+      return boks;
+    }
+    const felt = tag('textarea');
+    felt.value = m.narration;
+    felt.maxLength = 1600;
+    felt.setAttribute('aria-label', 'Manus');
+    const info = tag('small');
+    const oppdater = () => (info.textContent = ord(felt.value) + ' ord · ca. ' + sekunder(felt.value) + ' sek (mål 95–120 sek)');
+    felt.oninput = oppdater;
+    oppdater();
+    boks.append(felt, info);
+    if (m.sources?.length) {
+      const ul = tag('ul');
+      for (const k of m.sources) {
+        const li = tag('li'),
+          lenke = tag('a', k.notes || k.url);
+        lenke.href = k.url;
+        lenke.target = '_blank';
+        lenke.rel = 'noopener noreferrer';
+        li.append(lenke);
+        ul.append(li);
+      }
+      boks.append(tag('p', 'Kilder:'), ul);
+    }
+    const melding = tag('small'),
+      rad = tag('div', null, 'stem');
+    const lagre = (status) => async () => {
+      const t = felt.value.trim();
+      if (!t || sekunder(t) > 180) return (melding.textContent = 'Manuset må ha tekst og være under 180 sekunder.');
+      try {
+        await lagreManus(key, t, status);
+        melding.textContent = status === 'godkjent' ? 'Godkjent.' : 'Lagret.';
+        tegnIdeer();
+        tegnPlan();
+      } catch {
+        melding.textContent = 'Kunne ikke lagre. Prøv igjen.';
+      }
+    };
+    if (m.video_id) boks.append(tag('p', 'Videoen er påbegynt. Endringer i manus gjør du nå i arbeidsrommet på forsiden.'));
+    else if (m.status === 'godkjent') rad.append(knapp('Angre godkjenning', lagre('utkast')));
+    else rad.append(knapp('Godkjenn manus', lagre('godkjent'), ''), knapp('Lagre endringer', lagre('utkast')));
+    boks.append(rad, melding);
+    return boks;
+  }
+  // Godkjent manus → ny videoidé + manus + kilder i Supabase, og arbeidsrommet åpnes.
+  async function lagVideo(s, ide) {
+    const key = nokkel(ide),
+      m = manus[key];
+    if (!m || m.status !== 'godkjent') return lesManus(key);
+    const tittel = s.navn + ': ' + ide.hook;
+    let id = m.video_id;
+    if (!id) {
+      const [rad] = await req('/rest/v1/video_ideas', {
+        method: 'POST',
+        headers: { Prefer: 'return=representation' },
+        body: JSON.stringify({ title: tittel, topic: tema[s.id] || 'Fakta', hook: ide.hook, ending: (s.slutt.match(/«[^»]+»/) || [s.slutt])[0] }),
+      }).then((r) => r.json());
+      id = rad.id;
+      await req('/rest/v1/scripts', {
+        method: 'POST',
+        headers: { Prefer: 'return=minimal' },
+        body: JSON.stringify({ video_id: id, version: 1, narration: m.narration, duration_seconds: sekunder(m.narration) }),
+      });
+      if (m.sources?.length)
+        await req('/rest/v1/sources', {
+          method: 'POST',
+          headers: { Prefer: 'return=minimal' },
+          body: JSON.stringify(m.sources.map((k) => ({ video_id: id, url: k.url, notes: k.notes || '' }))),
+        });
+      await req('/rest/v1/studio_manus?idea_key=eq.' + encodeURIComponent(key), {
+        method: 'PATCH',
+        headers: { Prefer: 'return=minimal' },
+        body: JSON.stringify({ video_id: id }),
+      });
+      manus[key] = { ...m, video_id: id };
+    }
+    visSide('hjem');
+    history.replaceState(null, '', '#hjem');
+    await window.studioOpenWork?.({ id, title: tittel });
   }
 
   // ---------- Idéer med 👍/👎 ----------
@@ -181,10 +297,20 @@ window.studioContent = (() => {
     if (ide.a) a.append(tag('p', 'A: ' + ide.a + ' · B: ' + ide.b));
     if (ide.variant) a.append(tag('p', 'Variant: ' + ide.variant));
     if (ide.fakta) a.append(tag('p', ide.fakta));
+    if (ide.inspirasjon) a.append(tag('small', 'Inspirert av: ' + ide.inspirasjon));
     const rad = tag('div', null, 'stem');
     const key = nokkel(ide),
       feil = () => alert('Kunne ikke lagre. Prøv igjen.');
-    if (likt) rad.append(knapp('Lag video nå', () => bruk(s, ide), ''), knapp('Angre 👍', () => angre(key).catch(feil)));
+    if (likt) {
+      a.append(manusStatus(key));
+      const m = manus[key];
+      if (m?.status === 'godkjent') rad.append(knapp('Lag video', () => lagVideo(s, ide).catch(() => alert('Kunne ikke lage videoen. Prøv igjen.')), ''));
+      if (m) rad.append(knapp(apen === key ? 'Skjul manus' : 'Les manus', () => ((apen = apen === key ? null : key), tegnIdeer())));
+      if (!m?.video_id) rad.append(knapp('Angre 👍', () => angre(key).catch(feil)));
+      a.append(rad);
+      if (apen === key) a.append(manusBoks(key));
+      return a;
+    }
     else {
       const ja = knapp('👍 Likte', () => stem(key, 'like').catch(feil), '');
       const nei = knapp('👎 Likte ikke', () => stem(key, 'dislike').catch(feil));
@@ -202,15 +328,14 @@ window.studioContent = (() => {
     );
     const liste = [];
     for (const s of data.serier) {
-      const alle = ideer.filter((x) => x.serie === s.id);
+      const alle = ideer.filter((x) => x.serie === s.id).sort((x, y) => (y.created_at || '').localeCompare(x.created_at || ''));
       const urort = alle.filter((x) => !stemmer[nokkel(x)]);
       const d = tag('details');
       if (!liste.length) d.open = true;
       const andel = Math.round((data.fordeling[s.id] || 0) * 100);
       d.append(tag('summary', `${s.navn} · ${urort.length} nye idéer · ${andel} % av videoene`));
       for (const ide of urort.slice(0, VIS_PER_SERIE)) d.append(ideKort(s, ide, false));
-      if (!urort.length) d.append(tag('p', 'Ingen flere idéer i denne serien. Nye kommer ved neste påfyll.'));
-      else if (urort.length <= VIS_PER_SERIE) d.append(tag('small', 'Snart tomt. Nye idéer kommer ved neste påfyll.'));
+      if (!urort.length) d.append(tag('p', 'Ingen flere idéer i denne serien. Nye kommer ved neste påfyll kl. 07.'));
       liste.push(d);
     }
     $('seriesList').replaceChildren(...liste);
@@ -322,15 +447,18 @@ window.studioContent = (() => {
   async function vis(request) {
     req = request;
     try {
-      const [innhold, fb, pl] = await Promise.all([
+      const [innhold, fb, pl, nye, ms] = await Promise.all([
         req('/rest/v1/studio_content?select=key,data').then((r) => r.json()),
         req('/rest/v1/studio_idea_feedback?select=idea_key,vote').then((r) => r.json()),
         req('/rest/v1/studio_plan?select=*&day=gte.' + isoDag(new Date(Date.now() - 864e5))).then((r) => r.json()),
+        req('/rest/v1/studio_ideer?select=*&order=created_at.desc&limit=500').then((r) => r.json()),
+        req('/rest/v1/studio_manus?select=*').then((r) => r.json()),
       ]);
       const c = Object.fromEntries(innhold.map((r) => [r.key, r.data]));
       if (!c.serier || !c.idebank || !c.studio) throw Error();
       data = c.serier;
-      ideer = c.idebank;
+      ideer = [...c.idebank, ...nye];
+      manus = Object.fromEntries(ms.map((r) => [r.idea_key, r]));
       stemmer = Object.fromEntries(fb.map((r) => [r.idea_key, r.vote]));
       plan = Object.fromEntries(pl.map((r) => [r.day, r]));
       studio(c.studio);
