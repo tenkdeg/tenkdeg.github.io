@@ -6,6 +6,10 @@
     <meta name="robots" content="noindex, nofollow" />
     <meta name="referrer" content="no-referrer" />
     <title>Tenk Deg Studio</title>
+    <link rel="icon" href="favicon.ico" sizes="48x48" />
+    <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="favicon-192.png" />
+    <link rel="apple-touch-icon" href="apple-touch-icon.png" />
     <style>
       body {
         background: #08243b;
@@ -228,12 +232,16 @@
         line-height: 1.5;
       }
     </style>
-    <link rel="stylesheet" href="editor.css?v=1a50597c91" />
+    <link rel="stylesheet" href="editor.css?v=3cf596c9d2" />
+    <link rel="stylesheet" href="design.css?v=3cf596c9d2" />
   </head>
   <body>
     <main>
-      <h1>TENK DEG</h1>
-      <p>Studio · Redaksjon</p>
+      <header class="merke">
+        <h1>TENK DEG</h1>
+        <p>Studio · Redaksjon</p>
+      </header>
+      <img class="login-figur" src="bilder/figur-vinker.svg" alt="" aria-hidden="true" />
       <form id="login">
         <h2>Privat innlogging</h2>
         <label
@@ -256,6 +264,7 @@
       <p id="message" role="status" aria-live="polite"></p>
       <div id="dashboard" hidden>
         <nav id="menu" aria-label="Meny">
+          <div class="meny-merke"><strong>TENK DEG</strong><span>Studio</span></div>
           <a href="#hjem" data-view="hjem">Hjem</a>
           <a href="#planlegg" data-view="planlegg">Planlegg og idéer</a>
           <a href="#videoer" data-view="videoer">Videoer</a>
@@ -263,8 +272,10 @@
           <a href="#kanaler" data-view="kanaler">Kanaler og systemer</a>
           <a href="#beslutninger" data-view="beslutninger">Beslutninger</a>
           <a href="#kostnader" data-view="kostnader">Kostnader</a>
+          <img class="meny-figur" src="bilder/figur-staar.svg" alt="" aria-hidden="true" />
           <button id="logout" class="secondary">Logg ut</button>
         </nav>
+        <img class="bakgrunn-figur" src="bilder/figur-vinker.svg" alt="" aria-hidden="true" />
 
         <div class="view" data-view="hjem">
           <h2 id="overview">Oversikt</h2>
@@ -356,7 +367,7 @@
             <article>Totalt mot budsjett<strong id="budget">—</strong></article>
             <article>Martin-kreditter brukt<strong id="creditsUsed">—</strong></article>
           </section>
-          <p>Panelet ser ikke kontoutskriftene dine. Det vet bare det som står her: faste abonnementer du skriver inn, og kostnader motoren registrerer selv (Martin-kreditter, eventuelle betalte bilder).</p>
+          <p>Panelet ser ikke kontoutskriftene dine. Det vet bare det som står her: faste abonnementer du skriver inn, og kostnader motoren registrerer selv (eventuelle betalte bilder). Martin-kreditter hentes direkte fra ElevenLabs hver 3. time, så tallet er det samme som på elevenlabs.io.</p>
           <h3>Faste abonnementer</h3>
           <div id="costList"></div>
           <form id="costForm">
@@ -1506,8 +1517,8 @@
         }
       };
     </script>
-    <script src="editor.js?v=1a50597c91"></script>
-    <script src="serier.js?v=1a50597c91"></script>
+    <script src="editor.js?v=3cf596c9d2"></script>
+    <script src="serier.js?v=3cf596c9d2"></script>
     <script>
       restore();
     </script>

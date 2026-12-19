@@ -1,0 +1,228 @@
+/* Proffere utseende for kontrollpanelet. Lastes sist, så den overstyrer grunnstilen. */
+:root {
+  --navy: #08243b;
+  --navy-2: #0b2c46;
+  --kort: #12324a;
+  --kort-2: #163b56;
+  --linje: rgba(184, 211, 223, 0.12);
+  --gul: #ffbe00;
+  --krem: #fff1d9;
+  --dempet: #a9c3d3;
+  --turkis: #7fe0c4;
+  --skygge: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 10px 30px rgba(0, 0, 0, 0.22);
+}
+body {
+  font-family: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  background:
+    radial-gradient(900px 500px at 85% -10%, rgba(255, 190, 0, 0.07), transparent 60%),
+    radial-gradient(800px 600px at 10% 110%, rgba(0, 196, 214, 0.06), transparent 60%),
+    linear-gradient(160deg, var(--navy-2) 0, #061b30 60%);
+  background-attachment: fixed;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+h1,
+h2,
+h3,
+h4 {
+  letter-spacing: -0.01em;
+}
+h2 {
+  font-size: 22px;
+  margin: 36px 0 14px;
+}
+.view > h2:first-child {
+  font-size: 28px;
+  margin-top: 4px;
+}
+h3 {
+  font-size: 17px;
+  color: var(--krem);
+}
+
+/* Kort */
+article,
+form,
+details {
+  background: linear-gradient(180deg, var(--kort-2), var(--kort));
+  border: 1px solid var(--linje);
+  border-radius: 16px;
+  box-shadow: var(--skygge);
+}
+details > summary {
+  cursor: pointer;
+}
+section article strong {
+  color: var(--gul);
+  font-size: 34px;
+  line-height: 1.1;
+  margin-top: 6px;
+}
+
+/* Knapper og felt */
+button {
+  border-radius: 10px;
+  border: 1px solid transparent;
+  padding: 10px 16px;
+  transition: filter 0.15s, background 0.15s, border-color 0.15s;
+}
+button.secondary,
+#logout,
+#cancelEdit {
+  border-color: rgba(184, 211, 223, 0.35);
+}
+button.secondary:hover:enabled,
+#logout:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+input,
+textarea,
+select {
+  border-radius: 10px;
+  border: 1px solid rgba(184, 211, 223, 0.3);
+}
+input:focus,
+textarea:focus,
+select:focus,
+button:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--gul);
+  outline-offset: 2px;
+}
+
+/* Innlogging: figuren vinker ved siden av skjemaet */
+.merke h1 {
+  font-size: 34px;
+  font-weight: 800;
+}
+.login-figur {
+  display: none;
+}
+body:not(.inne) .login-figur {
+  display: block;
+  width: 190px;
+  margin: 6vh auto -12px;
+  filter: drop-shadow(0 18px 30px rgba(0, 0, 0, 0.35));
+}
+body:not(.inne) #login {
+  margin-top: 0;
+}
+body.inne .merke {
+  display: none;
+}
+
+/* Meny til venstre */
+#menu {
+  background: linear-gradient(180deg, #0a2a43, #071f34);
+  border-right: 1px solid var(--linje);
+  padding: 22px 14px 18px;
+}
+.meny-merke {
+  padding: 4px 14px 22px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid var(--linje);
+}
+.meny-merke strong {
+  display: block;
+  color: var(--gul);
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.meny-merke span {
+  color: var(--dempet);
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+#menu a {
+  color: var(--krem);
+  font-weight: 500;
+  opacity: 0.85;
+}
+#menu a:hover {
+  opacity: 1;
+}
+#menu a[aria-current="page"] {
+  color: var(--gul);
+  opacity: 1;
+}
+.meny-figur {
+  width: 92px;
+  margin: auto auto 10px;
+  opacity: 0.95;
+  filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.35));
+}
+#menu #logout {
+  margin-top: 0;
+  width: 100%;
+}
+
+/* Liten figur i bakgrunnen, nede til høyre */
+.bakgrunn-figur {
+  position: fixed;
+  right: 28px;
+  bottom: 0;
+  height: 230px;
+  opacity: 0.16;
+  pointer-events: none;
+  z-index: -1;
+}
+
+/* Plan og idéer */
+.plandag {
+  transition: transform 0.15s, border-color 0.15s;
+}
+.plandag:hover {
+  border-color: rgba(255, 190, 0, 0.35);
+}
+.plandag small:first-child {
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-size: 12px;
+}
+.ide h4 {
+  margin-top: 0;
+}
+
+@media (max-width: 760px) {
+  .meny-merke,
+  .meny-figur {
+    display: none;
+  }
+  .bakgrunn-figur {
+    height: 150px;
+    right: 8px;
+  }
+  body:not(.inne) .login-figur {
+    width: 140px;
+  }
+}
+
+/* Finjustering */
+body.inne #message {
+  font-size: 13px;
+  color: var(--dempet);
+  margin: 0 0 4px;
+}
+#menu {
+  width: 232px;
+}
+body.inne main {
+  margin-left: 232px;
+}
+#menu a {
+  font-size: 15px;
+  white-space: nowrap;
+}
+.bakgrunn-figur {
+  opacity: 0.1;
+}
+@media (max-width: 760px) {
+  #menu {
+    width: auto;
+  }
+  body.inne main {
+    margin-left: auto;
+  }
+}

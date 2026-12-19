@@ -111,9 +111,12 @@ window.studioContent = (() => {
     document.getElementById('manus-' + CSS.escape(key))?.scrollIntoView({ block: 'center' });
   }
   function dagKort(d, full) {
-    const dag = isoDag(d),
-      { id, utfall } = dagensSerie(d),
-      s = serie(id);
+    const dag = isoDag(d);
+    let { id, utfall } = dagensSerie(d);
+    // En valgt idé fra en annen serie overstyrer ukeplanen for akkurat denne dagen.
+    const p = plan[dag];
+    if (p?.idea_key && p.series && p.series !== id) [id, utfall] = [p.series, 0];
+    const s = serie(id);
     const a = tag('article', null, 'plandag');
     a.append(tag('small', kort[d.getDay()] + ' ' + d.getDate() + '.' + (d.getMonth() + 1) + '.'), tag('strong', s ? s.navn : id));
     if (utfall) {
@@ -126,7 +129,7 @@ window.studioContent = (() => {
         m = manus[key],
         rad = tag('div', null, 'stem');
       a.append(tag('p', valgt.hook), manusStatus(key));
-      if (s && m?.status === 'godkjent') rad.append(knapp('Lag video', () => lagVideo(s, valgt).catch(() => alert('Kunne ikke lage videoen. Prøv igjen.')), ''));
+      if (s && m?.status === 'godkjent') rad.append(knapp(m.video_id ? 'Åpne video' : 'Lag video', () => lagVideo(s, valgt).catch(() => alert('Kunne ikke lage videoen. Prøv igjen.')), ''));
       else if (m) rad.append(knapp('Les manus', () => lesManus(key), ''));
       rad.append(
         knapp('Fjern', () => {
@@ -144,13 +147,15 @@ window.studioContent = (() => {
       a.append(b);
     }
     if (full) {
-      const likte = ideer.filter((i) => i.serie === id && stemmer[nokkel(i)] === 'like');
+      // Likte idéer fra dagens serie først, deretter likte idéer fra andre serier.
+      const likte = ideer.filter((i) => stemmer[nokkel(i)] === 'like').sort((x, y) => (y.serie === id) - (x.serie === id));
       const velg = tag('select');
       velg.setAttribute('aria-label', 'Velg idé for ' + dag);
-      velg.append(new Option(likte.length ? (valgt ? 'Bytt til en annen likt idé …' : 'Velg en likt idé …') : 'Lik en idé i denne serien først', ''));
-      for (const i of likte) velg.append(new Option(i.hook, nokkel(i), false, valgt && nokkel(i) === nokkel(valgt)));
+      velg.append(new Option(likte.length ? (valgt ? 'Bytt til en annen likt idé …' : 'Velg en likt idé …') : 'Lik en idé først', ''));
+      for (const i of likte)
+        velg.append(new Option((i.serie === id ? '' : '(' + (serie(i.serie)?.navn || i.serie) + ') ') + i.hook, nokkel(i), false, valgt && nokkel(i) === nokkel(valgt)));
       velg.disabled = !likte.length;
-      velg.onchange = () => velg.value && lagrePlan(dag, id, velg.value).catch(() => alert('Kunne ikke lagre planen.'));
+      velg.onchange = () => velg.value && lagrePlan(dag, ideFor(velg.value)?.serie || id, velg.value).catch(() => alert('Kunne ikke lagre planen.'));
       a.append(velg);
     }
     return a;
@@ -308,7 +313,7 @@ window.studioContent = (() => {
     if (likt) {
       a.append(manusStatus(key));
       const m = manus[key];
-      if (m?.status === 'godkjent') rad.append(knapp('Lag video', () => lagVideo(s, ide).catch(() => alert('Kunne ikke lage videoen. Prøv igjen.')), ''));
+      if (m?.status === 'godkjent') rad.append(knapp(m.video_id ? 'Åpne video' : 'Lag video', () => lagVideo(s, ide).catch(() => alert('Kunne ikke lage videoen. Prøv igjen.')), ''));
       if (m) rad.append(knapp(apen === key ? 'Skjul manus' : 'Les manus', () => ((apen = apen === key ? null : key), tegnIdeer())));
       if (!m?.video_id) rad.append(knapp('Angre 👍', () => angre(key).catch(feil)));
       a.append(rad);
@@ -407,14 +412,21 @@ window.studioContent = (() => {
     const [faste, logg, innst] = await Promise.all([
       req('/rest/v1/studio_costs?select=id,name,nok_per_month&order=created_at').then((r) => r.json()),
       req('/rest/v1/cost_logs?select=amount_nok,credits&created_at=gte.' + encodeURIComponent(start.toISOString()) + '&limit=5000').then((r) => r.json()),
-      req('/rest/v1/settings?select=monthly_target_nok').then((r) => r.json()),
+      req('/rest/v1/settings?select=*').then((r) => r.json()),
     ]);
     const fast = faste.reduce((s, x) => s + Number(x.nok_per_month), 0);
     const variabel = logg.reduce((s, x) => s + Number(x.amount_nok || 0), 0);
     const kreditter = logg.reduce((s, x) => s + Number(x.credits || 0), 0);
     const kr = (n) => Math.round(n).toLocaleString('nb-NO') + ' kr';
     $('budget').textContent = kr(fast + variabel) + ' / ' + (innst[0]?.monthly_target_nok ?? '—') + ' kr';
-    $('creditsUsed').textContent = kreditter.toLocaleString('nb-NO') + ' / 40 000';
+    // Tallet fra ElevenLabs selv (oppdateres hver 3. time), ellers det motoren har logget denne måneden.
+    const el = innst[0];
+    if (el?.elevenlabs_used != null) {
+      $('creditsUsed').textContent = el.elevenlabs_used.toLocaleString('nb-NO') + ' / ' + (el.elevenlabs_limit ?? 40000).toLocaleString('nb-NO');
+      $('creditsUsed').title =
+        'Hentet fra ElevenLabs ' + new Date(el.elevenlabs_checked_at).toLocaleString('nb-NO', { dateStyle: 'short', timeStyle: 'short' }) +
+        (el.elevenlabs_reset_at ? '. Nullstilles ' + new Date(el.elevenlabs_reset_at).toLocaleDateString('nb-NO') + '.' : '');
+    } else $('creditsUsed').textContent = kreditter.toLocaleString('nb-NO') + ' / 40 000';
     $('costList').replaceChildren(
       faste.length
         ? tabell(
