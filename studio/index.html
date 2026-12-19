@@ -1,0 +1,1113 @@
+<!doctype html>
+<html lang="nb">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Tenk Deg Studio</title>
+    <style>
+      body {
+        background: #08243b;
+        color: #fff1d9;
+        font: 16px system-ui;
+        margin: 0;
+      }
+      main {
+        max-width: 900px;
+        margin: auto;
+        padding: 24px;
+      }
+      h1 {
+        color: #ffbe00;
+      }
+      section {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+        gap: 12px;
+      }
+      article,
+      form {
+        background: #15364c;
+        padding: 20px;
+        border-radius: 14px;
+      }
+      strong {
+        display: block;
+        font-size: 32px;
+      }
+      label,
+      input,
+      button {
+        display: block;
+        margin: 12px 0;
+      }
+      input,
+      button {
+        box-sizing: border-box;
+        padding: 12px;
+        border-radius: 8px;
+        border: 1px solid #8299aa;
+        font: inherit;
+      }
+      input {
+        width: 100%;
+        max-width: 400px;
+      }
+      button {
+        background: #ffbe00;
+        color: #08243b;
+        cursor: pointer;
+        font-weight: bold;
+      }
+      small {
+        color: #b8d3df;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      nav {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin: 16px 0;
+      }
+      nav a {
+        color: #ffbe00;
+      }
+      textarea,
+      select {
+        display: block;
+        width: 100%;
+        box-sizing: border-box;
+        padding: 10px;
+        font: inherit;
+        border-radius: 8px;
+        margin: 8px 0;
+      }
+      #ideaList article {
+        margin: 12px 0;
+        overflow-wrap: anywhere;
+      }
+      details {
+        background: #15364c;
+        padding: 16px;
+        border-radius: 12px;
+        margin: 12px 0;
+      }
+      summary {
+        cursor: pointer;
+        font-weight: 600;
+        color: #ffbe00;
+      }
+      details form {
+        padding: 12px 0;
+      }
+      details p {
+        line-height: 1.5;
+      }
+    </style>
+    <link rel="stylesheet" href="editor.css" />
+  </head>
+  <body>
+    <main>
+      <h1>TENK DEG</h1>
+      <p>Studio · Redaksjon</p>
+      <form id="login">
+        <h2>Privat innlogging</h2>
+        <label>E-post<input id="email" type="email" autocomplete="username" required /></label
+        ><label>Passord<input id="password" type="password" autocomplete="current-password" required /></label
+        ><label style="display: flex; align-items: center; gap: 10px"
+          ><input id="remember" type="checkbox" style="width: auto" /> Husk meg på denne enheten</label
+        ><button>Logg inn</button>
+      </form>
+      <p id="message" role="status" aria-live="polite"></p>
+      <div id="dashboard" hidden>
+        <button id="logout">Logg ut</button>
+        <nav>
+          <a href="#overview">Oversikt</a><a href="#brandInfo">Merkevare</a><a href="#videoList">Videoer</a><a href="#series">Serier</a><a href="#ideaBank">Idébank</a><a href="#workspace">Lag video</a
+          ><a href="#economy">Økonomi</a><a href="#decisions">Beslutninger</a>
+        </nav>
+        <h2 id="overview">Oversikt</h2>
+        <section>
+          <article>Videoideer<strong id="ideas">—</strong></article>
+          <article>I produksjon<strong id="production">—</strong></article>
+          <article>Til godkjenning<strong id="review">—</strong></article>
+          <article>Publisert<strong id="published">—</strong></article>
+        </section>
+        <h2 id="economy">Kostnadskontroll</h2>
+        <article>
+          <strong id="budget">—</strong
+          ><small>Registrerte kostnader denne måneden. Budsjettmål, ikke forbruksgrense.</small>
+        </article>
+        <button id="refresh">Oppdater data</button>
+        <h2>Produksjonsflyt</h2>
+        <p>Idé → Faktasjekk → Manus → Tale → Animasjon → Rendering → Godkjenning → Publisering</p>
+        <p>Utkast er private. Ingen videoer publiseres automatisk.</p>
+        <h2 id="brandInfo">Merkevare og regler</h2>
+        <div id="studioBrand"><p>Laster …</p></div>
+        <h2 id="videoList">Videoer</h2>
+        <p>Ingen video publiseres uten din godkjenning av eksakt versjon.</p>
+        <div id="studioVideos"></div>
+        <h2 id="series">Faste programmer</h2>
+        <p>Seks serier med samme figur, stemme og stil. Serienavnet står aldri i selve videoen.</p>
+        <div id="seriesWeek"></div>
+        <div id="seriesList"><p>Laster serier …</p></div>
+        <h2 id="ideaBank">Idébank</h2>
+        <form id="ideaForm">
+          <h3 id="formTitle">Ny videoidé</h3>
+          <label>Tittel<input id="ideaTitle" maxlength="200" required /></label
+          ><label
+            >Tema<select id="topic">
+              <option>Historie</option>
+              <option>Vitenskap</option>
+              <option>Teknologi</option>
+              <option>Mysterier</option>
+              <option>Økonomi</option>
+              <option>Samfunn</option>
+              <option>Geografi</option>
+              <option>Fakta</option>
+            </select></label
+          ><label>Åpning<textarea id="hook" maxlength="2000"></textarea></label
+          ><label>Avslutning<textarea id="ending" maxlength="2000"></textarea></label
+          ><button>Lagre utkast</button><button type="button" id="cancelEdit">Ny idé / avbryt</button>
+        </form>
+        <p id="ideaMessage" role="status"></p>
+        <div id="ideaList"></div>
+        <button id="nextIdeas" hidden>Vis neste 50</button
+        ><button id="firstIdeas" hidden>Til første side</button>
+        <h2 id="channels">Kanaler og systemer</h2>
+        <div id="studioChannels"></div>
+        <h2 id="decisions">Beslutninger</h2>
+        <details><summary>Vis beslutningsloggen</summary><div id="studioDecisions"></div></details>
+        <h2 id="workspace">Lag video</h2>
+        <p id="selectedVideo">Velg «Lag video» på en idé for å begynne.</p>
+        <div id="work" hidden>
+          <form id="sourceForm">
+            <h3>1. Sjekk fakta</h3>
+            <label
+              >Lenke til artikkel eller nettside<input
+                id="sourceUrl"
+                type="url"
+                maxlength="2048"
+                required /></label
+            ><label>Hva bekrefter kilden?<textarea id="sourceNotes" maxlength="10000"></textarea></label
+            ><button>Lagre kilde</button>
+          </form>
+          <div id="sourceList"></div>
+          <details>
+            <summary>Bilder, lyd og andre filer (valgfritt)</summary>
+            <p>
+              Her kan du legge til materiale du allerede har. Du trenger ikke gjøre dette for å skrive manus
+              eller planlegge videoen.
+            </p>
+            <form id="assetForm">
+              <label
+                >Hva vil du legge til?<select id="assetKind">
+                  <option value="image">Illustrasjon</option>
+                  <option value="audio">Lyd</option>
+                  <option value="video">Video</option>
+                  <option value="graphic">Grafikk</option>
+                  <option value="character">Karakter</option>
+                </select></label
+              ><label
+                >Lenke til filen (for eksempel fra Google Drive)<input
+                  placeholder="Lim inn lenken her"
+                  id="assetRef"
+                  required
+                  maxlength="2048" /></label
+              ><label
+                >Har vi lov til å bruke filen?<input
+                  placeholder="F.eks. laget selv eller tillatelse fra eier"
+                  id="assetLicense"
+                  required
+                  maxlength="2000" /></label
+              ><label
+                ><input id="assetShared" type="checkbox" style="width: auto" /> Kan brukes i andre videoer
+                også</label
+              ><button>Lagre filinformasjon</button>
+            </form>
+            <div id="assetList"></div>
+          </details>
+          <details>
+            <summary>Planlegg produksjon (valgfritt)</summary>
+            <form id="jobForm">
+              <label
+                >Hva skal gjøres?<select id="jobKind">
+                  <option value="voice">Fortellerstemme</option>
+                  <option value="animation">Animasjon</option>
+                  <option value="render">Rendering</option>
+                  <option value="review">Kvalitetskontroll</option>
+                </select></label
+              ><button>Lagre oppgave</button>
+            </form>
+            <p>Oppgavene lagres som en huskeliste. Start selve videoen under «Lag utkast».</p>
+            <div id="jobList"></div>
+          </details>
+          <details>
+            <summary>Avanserte verktøy</summary>
+            <button id="exportPlan" type="button">Last ned videoplan</button
+            ><small>Teknisk fil til senere automatisk videoproduksjon.</small>
+          </details>
+          <form id="scriptForm">
+            <h3>2. Skriv manus</h3>
+            <label
+              >Hva skal fortellerstemmen si?<textarea
+                id="narration"
+                rows="12"
+                maxlength="1600"
+                required
+              ></textarea>
+            </label>
+            <p id="estimate"></p>
+            <button>Lagre manus</button>
+          </form>
+          <details>
+            <summary>Tidligere manus</summary>
+            <div id="scriptList"></div>
+          </details>
+          <p id="workMessage" role="status"></p>
+          <article id="editor">
+            <div>
+              <small>03 &nbsp; / &nbsp; VIDEO</small>
+              <h3>Lag utkast</h3>
+              <p>Velg en lagret manusversjon, godkjenn den, og lag en lydløs prøve eller en video med Martin.</p>
+              <label>Manusversjon<select id="sceneScript"></select></label>
+              <button type="button" class="secondary" id="pilotFilm" hidden>Åpne månepiloten</button>
+              <p id="reviewRow" hidden><a id="reviewFilm" target="_blank" rel="noopener noreferrer">Se ferdig film i Google Drive ↗</a></p>
+              <details id="pilotScript" hidden><summary>Les pilotmanuset</summary><p id="pilotText"></p></details>
+              <p id="engineInfo"></p>
+              <button id="creativeBrief" type="button" class="secondary" hidden>Kopier sceneoppdrag</button>
+              <textarea id="briefText" readonly rows="5" hidden aria-label="Sceneoppdrag"></textarea>
+              <button id="approveScript" type="button" disabled>Godkjenn manus</button>
+              <button id="makeMovie" disabled>Lag video med Martin</button>
+              <button class="secondary" id="silentMovie" disabled>Lag lydløs prøve</button>
+              <progress id="progress" max="100" hidden></progress>
+              <p id="engineMessage" role="status" aria-live="polite"></p>
+              <button id="retryMovie" class="secondary" hidden>Hent status på nytt</button>
+              <div id="movieActions" hidden>
+                <a id="movieFile">Last ned MP4</a><a id="srtFile">Last ned undertekster</a>
+                <button id="driveButton" class="secondary" hidden>Lagre i Google Drive</button>
+                <a id="driveLink" target="_blank" rel="noopener noreferrer" hidden>Åpne i Google Drive ↗</a>
+                <small id="driveHint"></small>
+              </div>
+            </div>
+            <figure>
+              <div class="poster">
+                <span>TENK <b>DEG</b></span>
+              </div>
+              <video id="movie" playsinline controls hidden></video>
+              <figcaption id="movieLabel">Privat utkast · 9:16</figcaption>
+            </figure>
+          </article>
+          <details>
+            <summary>Tilpass scenene selv</summary>
+            <button id="autoScenes">Lag sceneplan automatisk</button>
+            <p id="autoMessage" role="status"></p>
+            <p id="timeline"></p>
+            <form id="sceneForm" hidden>
+              <label
+                >Hva skal vises på skjermen?<textarea
+                  id="sceneDescription"
+                  required
+                  maxlength="10000"
+                ></textarea></label
+              ><label
+                >Varighet i sekunder<input
+                  id="sceneDuration"
+                  type="number"
+                  min="0.1"
+                  max="180"
+                  step="0.1"
+                  required /></label
+              ><label
+                >Hvordan skal kameraet bevege seg? (valgfritt)<input
+                  id="sceneCamera"
+                  maxlength="1000" /></label
+              ><label
+                >Hva skal bevege seg på skjermen? (valgfritt)<input
+                  id="sceneAnimation"
+                  maxlength="1000" /></label
+              ><button>Lagre scene</button><button type="button" id="sceneCancel">Ny scene / avbryt</button>
+            </form>
+            <div id="sceneList"></div>
+            <p id="sceneMessage" role="status"></p>
+          </details>
+        </div>
+      </div>
+    </main>
+    <script>
+      'use strict';
+      const url = 'https://nkqljtlnnosfptxmdnzh.supabase.co',
+        key = 'sb_publishable_kST7Fa6GuQBY_yAtjhooIA_IGJ6Jify',
+        owner = '037db6d5-2340-41a9-a92f-6a281665f6b4';
+      const el = (id) => document.getElementById(id);
+      let token = null,
+        epoch = 0,
+        contentEpoch = -1;
+      const sessionKey = 'tenkdeg-studio-session-v1';
+      let remembered = null;
+      function forget() {
+        remembered = null;
+        try {
+          localStorage.removeItem(sessionKey);
+        } catch {}
+      }
+      function persist(data, until) {
+        if (!data.refresh_token) return;
+        remembered = { refresh: data.refresh_token, until };
+        try {
+          localStorage.setItem(sessionKey, JSON.stringify(remembered));
+        } catch {
+          el('message').textContent = 'Nettleseren tillater ikke lagring av økten.';
+        }
+      }
+      async function request(path, options = {}) {
+        const r = await fetch(url + path, {
+          ...options,
+          headers: {
+            apikey: key,
+            'Content-Type': 'application/json',
+            ...(token ? { Authorization: 'Bearer ' + token } : {}),
+            ...options.headers,
+          },
+          cache: 'no-store',
+        });
+        if (!r.ok) throw new Error('Forespørsel mislyktes (' + r.status + ')');
+        return r;
+      }
+      function reset() {
+        forget();
+        epoch++;
+        token = null;
+        clearIdea();
+        clearWork();
+        offset = 0;
+        el('ideaList').replaceChildren();
+        el('ideaMessage').textContent = '';
+        el('dashboard').hidden = true;
+        el('login').hidden = false;
+        for (const id of ['ideas', 'production', 'review', 'published', 'budget']) el(id).textContent = '—';
+      }
+      async function count(table, filter = '') {
+        const r = await request('/rest/v1/' + table + '?select=id' + filter, {
+          method: 'HEAD',
+          headers: { Prefer: 'count=exact' },
+        });
+        const n = r.headers.get('content-range')?.split('/')[1];
+        if (!n || !/^\d+$/.test(n)) throw new Error('Antall utilgjengelig');
+        return n;
+      }
+      async function load() {
+        const e = epoch;
+        el('message').textContent = 'Henter data…';
+        try {
+          const start = new Date();
+          start.setUTCDate(1);
+          start.setUTCHours(0, 0, 0, 0);
+          const end = new Date(start);
+          end.setUTCMonth(end.getUTCMonth() + 1);
+          const [ideas, production, review, published, settings] = await Promise.all([
+            count('video_ideas'),
+            count('video_ideas', '&status=eq.production'),
+            count('video_ideas', '&status=eq.review'),
+            count('video_ideas', '&status=eq.published'),
+            request('/rest/v1/settings?select=monthly_target_nok').then((r) => r.json()),
+          ]);
+          let total = 0;
+          for (let offset = 0; ; offset += 500) {
+            const rows = await request(
+              '/rest/v1/cost_logs?select=amount_nok&order=id&created_at=gte.' +
+                encodeURIComponent(start.toISOString()) +
+                '&created_at=lt.' +
+                encodeURIComponent(end.toISOString()) +
+                '&limit=500&offset=' +
+                offset,
+            ).then((r) => r.json());
+            total += rows.reduce((s, x) => s + Number(x.amount_nok), 0);
+            if (rows.length < 500) break;
+          }
+          if (e !== epoch) return;
+          if (settings.length !== 1) throw new Error('Innstillinger utilgjengelige');
+          for (const [id, v] of Object.entries({
+            ideas,
+            production,
+            review,
+            published,
+            budget: total.toLocaleString('nb-NO') + ' / ' + settings[0].monthly_target_nok + ' kr',
+          }))
+            el(id).textContent = v;
+          el('message').textContent = 'Data oppdatert';
+          if (contentEpoch !== e) {
+            contentEpoch = e;
+            window.studioContent?.vis(request);
+          }
+        } catch {
+          if (e === epoch) {
+            reset();
+            el('message').textContent = 'Kunne ikke hente data. Logg inn på nytt.';
+          }
+        }
+      }
+      el('login').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const button = e.target.querySelector('button');
+        button.disabled = true;
+        el('message').textContent = 'Logger inn…';
+        try {
+          const r = await request('/auth/v1/token?grant_type=password', {
+            method: 'POST',
+            body: JSON.stringify({ email: el('email').value, password: el('password').value }),
+          });
+          const data = await r.json();
+          if (data.user?.id !== owner || !data.access_token) throw new Error('Ingen tilgang');
+          token = data.access_token;
+          if (el('remember').checked) persist(data, Date.now() + 30 * 86400000);
+          else forget();
+          epoch++;
+          el('login').hidden = true;
+          el('dashboard').hidden = false;
+          await load();
+          if (token) await safeList();
+        } catch {
+          reset();
+          el('message').textContent = 'Innlogging mislyktes. Kontroller e-post og passord.';
+        } finally {
+          el('password').value = '';
+          button.disabled = false;
+        }
+      });
+      el('logout').onclick = async () => {
+        const old = token;
+        reset();
+        el('message').textContent = 'Logget ut lokalt.';
+        if (old)
+          try {
+            await request('/auth/v1/logout?scope=local', {
+              method: 'POST',
+              headers: { Authorization: 'Bearer ' + old },
+            });
+          } catch {
+            el('message').textContent = 'Logget ut lokalt. Serverutlogging kunne ikke bekreftes.';
+          }
+      };
+      let editing = null,
+        offset = 0;
+      function clearIdea() {
+        editing = null;
+        el('ideaForm').reset();
+        el('formTitle').textContent = 'Ny videoidé';
+      }
+      async function listIdeas() {
+        const e = epoch;
+        const rows = await request(
+          '/rest/v1/video_ideas?select=id,title,topic,hook,ending,status&order=created_at.desc,id.desc&limit=51&offset=' +
+            offset,
+        ).then((r) => r.json());
+        if (e !== epoch) return;
+        el('ideaList').replaceChildren();
+        el('nextIdeas').hidden = rows.length <= 50;
+        el('firstIdeas').hidden = offset === 0;
+        for (const row of rows.slice(0, 50)) {
+          const card = document.createElement('article'),
+            h = document.createElement('h3'),
+            p = document.createElement('p');
+          h.textContent = row.title;
+          p.textContent = (row.topic || '') + ' · ' + row.status;
+          card.append(h, p);
+          if (row.status === 'draft') {
+            const btn = document.createElement('button');
+            btn.textContent = 'Rediger';
+            btn.onclick = () => {
+              editing = row.id;
+              el('ideaTitle').value = row.title;
+              el('topic').value = row.topic || 'Fakta';
+              el('hook').value = row.hook || '';
+              el('ending').value = row.ending || '';
+              el('formTitle').textContent = 'Rediger utkast';
+              el('ideaForm').scrollIntoView();
+            };
+            card.append(btn);
+          }
+          const work = document.createElement('button');
+          work.textContent = 'Lag video';
+          work.onclick = () => openWork(row);
+          card.append(work);
+          el('ideaList').append(card);
+        }
+        if (!rows.length) el('ideaList').textContent = 'Ingen ideer på denne siden.';
+      }
+      async function safeList() {
+        try {
+          await listIdeas();
+        } catch {
+          el('ideaMessage').textContent = 'Kunne ikke hente ideer.';
+        }
+      }
+      el('cancelEdit').onclick = clearIdea;
+      el('nextIdeas').onclick = () => {
+        offset += 50;
+        safeList();
+      };
+      el('firstIdeas').onclick = () => {
+        offset = 0;
+        safeList();
+      };
+      el('ideaForm').onsubmit = async (e) => {
+        e.preventDefault();
+        if (!token) return;
+        const button = e.target.querySelector('button');
+        button.disabled = true;
+        const generation = epoch;
+        try {
+          const title = el('ideaTitle').value.trim();
+          if (!title) throw Error();
+          const body = {
+            title,
+            topic: el('topic').value,
+            hook: el('hook').value.trim(),
+            ending: el('ending').value.trim(),
+          };
+          const r = await request(
+            '/rest/v1/video_ideas' + (editing ? '?id=eq.' + encodeURIComponent(editing) : ''),
+            {
+              method: editing ? 'PATCH' : 'POST',
+              headers: { Prefer: 'return=representation' },
+              body: JSON.stringify(body),
+            },
+          );
+          const rows = await r.json();
+          if (generation !== epoch) return;
+          if (rows.length !== 1) throw Error();
+          clearIdea();
+          offset = 0;
+          el('ideaMessage').textContent = 'Utkast lagret.';
+          await load();
+          await safeList();
+        } catch {
+          if (generation === epoch)
+            el('ideaMessage').textContent =
+              'Lagring kunne ikke bekreftes. Oppdater listen før du prøver igjen.';
+        } finally {
+          button.disabled = false;
+        }
+      };
+      el('refresh').onclick = async () => {
+        await load();
+        if (token) await safeList();
+      };
+
+      let savedVersion = null,
+        selected = null,
+        workSeq = 0,
+        nextVersion = 1;
+      function clearWork() {
+        versions = [];
+        savedVersion = null;
+        window.movieEditor?.clear();
+        el('autoMessage').textContent = '';
+        el('assetForm').reset();
+        el('jobForm').reset();
+        el('assetList').replaceChildren();
+        el('jobList').replaceChildren();
+        clearScenes();
+        selected = null;
+        workSeq++;
+        el('work').hidden = true;
+        el('selectedVideo').textContent = 'Velg «Lag video» på en idé for å begynne.';
+        el('sourceForm').reset();
+        el('scriptForm').reset();
+        el('sourceList').replaceChildren();
+        el('scriptList').replaceChildren();
+        el('workMessage').textContent = '';
+        el('estimate').textContent = '';
+      }
+      function line(parent, title, body) {
+        const a = document.createElement('article'),
+          h = document.createElement('h3'),
+          p = document.createElement('p');
+        h.textContent = title;
+        p.textContent = body;
+        p.style.whiteSpace = 'pre-wrap';
+        a.append(h, p);
+        parent.append(a);
+      }
+      async function openWork(row) {
+        clearWork();
+        selected = row.id;
+        el('selectedVideo').textContent = row.title;
+        el('work').hidden = false;
+        el('workspace').scrollIntoView();
+        await refreshWork(true);
+      }
+      async function refreshWork(fill = false) {
+        const s = workSeq,
+          id = selected;
+        if (!id || !token) return;
+        try {
+          const [sources, scripts] = await Promise.all([
+            request('/rest/v1/sources?video_id=eq.' + id + '&order=created_at.desc&limit=100').then((r) =>
+              r.json(),
+            ),
+            request('/rest/v1/scripts?video_id=eq.' + id + '&order=version.desc&limit=20').then((r) =>
+              r.json(),
+            ),
+          ]);
+          if (s !== workSeq) return;
+          el('sourceList').replaceChildren();
+          el('scriptList').replaceChildren();
+          for (const x of sources) {
+            line(
+              el('sourceList'),
+              x.verified ? 'Manuelt kontrollert' : 'Ikke faktasjekket',
+              x.url + '\n' + (x.notes || ''),
+            );
+            const btn = document.createElement('button');
+            btn.textContent = x.verified ? 'Fjern kontrollmarkering' : 'Marker manuelt kontrollert';
+            btn.onclick = () => reviewSource(x);
+            el('sourceList').append(btn);
+          }
+          for (const x of scripts)
+            line(
+              el('scriptList'),
+              'Versjon ' + x.version + ' · ' + (x.duration_seconds || '—') + ' sek',
+              x.narration,
+            );
+          nextVersion = (scripts[0]?.version || 0) + 1;
+          setSceneScripts(scripts);
+          loadProduction();
+          if (fill) {
+            el('narration').value = scripts[0]?.narration || '';
+            estimate();
+          }
+        } catch {
+          if (s === workSeq) el('workMessage').textContent = 'Kunne ikke hente arbeidsrom.';
+        }
+      }
+      function estimate() {
+        const t = el('narration').value.trim(),
+          n = t ? t.split(/\s+/).length : 0,
+          seconds = Math.ceil((n / 135) * 60);
+        el('estimate').textContent = n + ' ord · ca. ' + seconds + ' sekunder (135 ord/min). Mål: 60–90 sek.';
+        return seconds;
+      }
+      el('narration').oninput = () => {
+        estimate();
+        window.movieEditor?.dirty();
+      };
+      async function saveWork(e, table, body) {
+        e.preventDefault();
+        if (!selected || !token) return;
+        const s = workSeq,
+          button = e.target.querySelector('button');
+        button.disabled = true;
+        try {
+          const r = await request('/rest/v1/' + table, {
+            method: 'POST',
+            headers: { Prefer: 'return=representation' },
+            body: JSON.stringify({ ...body, video_id: selected }),
+          });
+          const rows = await r.json();
+          if (s !== workSeq) return;
+          if (rows.length !== 1) throw Error();
+          el('workMessage').textContent = 'Lagret.';
+          if (table === 'sources') e.target.reset();
+          else savedVersion = body.version;
+          await refreshWork();
+        } catch {
+          if (s === workSeq)
+            el('workMessage').textContent =
+              'Lagring kunne ikke bekreftes. Åpne arbeidsrommet på nytt før nytt forsøk.';
+        } finally {
+          button.disabled = false;
+        }
+      }
+      el('sourceForm').onsubmit = (e) => {
+        const u = el('sourceUrl').value.trim();
+        if (!/^https?:\/\//i.test(u)) {
+          e.preventDefault();
+          el('workMessage').textContent = 'Bruk en http- eller https-lenke.';
+          return;
+        }
+        saveWork(e, 'sources', { url: u, notes: el('sourceNotes').value.trim() });
+      };
+      el('scriptForm').onsubmit = (e) => {
+        const n = el('narration').value.trim(),
+          d = estimate();
+        if (!n || d > 180 || [...n].length > 1600) {
+          e.preventDefault();
+          el('workMessage').textContent = 'Manus må ha tekst og være maks 180 sekunder estimert.';
+          return;
+        }
+        saveWork(e, 'scripts', { version: nextVersion, narration: n, duration_seconds: d });
+      };
+
+      let sceneSeq = 0,
+        sceneEdit = null,
+        scenePosition = 1,
+        sceneReady = false;
+      function clearScenes() {
+        sceneSeq++;
+        sceneReady = false;
+        sceneEdit = null;
+        scenePosition = 1;
+        el('sceneScript').replaceChildren();
+        el('sceneForm').reset();
+        el('sceneForm').hidden = true;
+        el('sceneList').replaceChildren();
+        el('timeline').textContent = '';
+        el('sceneMessage').textContent = '';
+      }
+      let versions = [];
+      function setSceneScripts(rows) {
+        versions = rows;
+        const old = rows.find((x) => x.version === savedVersion)?.id || el('sceneScript').value;
+        savedVersion = null;
+        el('sceneScript').replaceChildren();
+        for (const x of rows) {
+          const o = document.createElement('option');
+          o.value = x.id;
+          o.textContent = 'Versjon ' + x.version;
+          el('sceneScript').append(o);
+        }
+        if (rows.some((x) => x.id === old)) el('sceneScript').value = old;
+        loadScenes();
+      }
+      async function loadScenes() {
+        window.movieEditor?.refresh();
+        const s = ++sceneSeq,
+          id = el('sceneScript').value;
+        sceneReady = false;
+        sceneEdit = null;
+        el('sceneForm').reset();
+        el('sceneForm').hidden = true;
+        el('sceneList').replaceChildren();
+        el('timeline').textContent = '';
+        if (!id || !token) {
+          el('timeline').textContent = 'Lagre et manus først.';
+          return;
+        }
+        try {
+          const rows = await request(
+            '/rest/v1/scenes?script_id=eq.' + encodeURIComponent(id) + '&order=position.asc&limit=200',
+          ).then((r) => r.json());
+          if (s !== sceneSeq) return;
+          let time = 0;
+          for (const x of rows) {
+            const a = document.createElement('article'),
+              h = document.createElement('h3'),
+              p = document.createElement('p'),
+              btn = document.createElement('button');
+            h.textContent =
+              'Scene ' +
+              x.position +
+              ' · ' +
+              time.toFixed(1) +
+              '–' +
+              (time + Number(x.duration_seconds)).toFixed(1) +
+              ' sek';
+            time += Number(x.duration_seconds);
+            p.textContent = x.description + ' | Kamera: ' + x.camera + ' | Animasjon: ' + x.animation;
+            btn.textContent = 'Rediger scene';
+            btn.onclick = () => {
+              sceneEdit = x.id;
+              el('sceneDescription').value = x.description;
+              el('sceneDuration').value = x.duration_seconds;
+              el('sceneCamera').value = x.camera;
+              el('sceneAnimation').value = x.animation;
+              el('sceneForm').scrollIntoView();
+            };
+            a.append(h, p, btn);
+            el('sceneList').append(a);
+          }
+          scenePosition = (rows.at(-1)?.position || 0) + 1;
+          el('timeline').textContent =
+            rows.length + ' scener · ' + time.toFixed(1) + ' sek totalt. Mål: 60–90 sek.';
+          sceneReady = true;
+          el('sceneForm').hidden = false;
+        } catch {
+          if (s === sceneSeq) el('sceneMessage').textContent = 'Kunne ikke hente storyboard.';
+        }
+      }
+      el('sceneScript').onchange = () => {
+        if (window.movieEditor?.isDirty() && !confirm('Forkaste endringene som ikke er lagret?')) {
+          el('sceneScript').value = window.movieEditor.current();
+          return;
+        }
+        const version = versions.find((x) => x.id === el('sceneScript').value);
+        if (version) {
+          el('narration').value = version.narration;
+          estimate();
+        }
+        loadScenes();
+      };
+      el('sceneCancel').onclick = () => {
+        sceneEdit = null;
+        el('sceneForm').reset();
+      };
+      el('sceneForm').onsubmit = async (e) => {
+        e.preventDefault();
+        if (!sceneReady || !token) return;
+        const s = sceneSeq,
+          button = e.target.querySelector('button'),
+          id = el('sceneScript').value,
+          editing = sceneEdit;
+        button.disabled = true;
+        try {
+          const body = {
+            description: el('sceneDescription').value.trim(),
+            duration_seconds: Number(el('sceneDuration').value),
+            camera: el('sceneCamera').value.trim(),
+            animation: el('sceneAnimation').value.trim(),
+          };
+          if (!body.description) throw Error();
+          if (!editing) {
+            body.script_id = id;
+            body.position = scenePosition;
+          }
+          const rows = await request(
+            '/rest/v1/scenes' + (editing ? '?id=eq.' + encodeURIComponent(editing) : ''),
+            {
+              method: editing ? 'PATCH' : 'POST',
+              headers: { Prefer: 'return=representation' },
+              body: JSON.stringify(body),
+            },
+          ).then((r) => r.json());
+          if (s !== sceneSeq) return;
+          if (rows.length !== 1) throw Error();
+          el('sceneMessage').textContent = 'Scene lagret.';
+          await loadScenes();
+        } catch {
+          if (s === sceneSeq)
+            el('sceneMessage').textContent = 'Lagring kunne ikke bekreftes. Velg manusversjon på nytt.';
+        } finally {
+          button.disabled = false;
+        }
+      };
+      async function restore() {
+        let saved;
+        try {
+          saved = JSON.parse(localStorage.getItem(sessionKey) || 'null');
+        } catch {
+          forget();
+          return;
+        }
+        if (!saved?.refresh || !Number.isFinite(saved.until) || saved.until <= Date.now()) {
+          forget();
+          return;
+        }
+        const button = el('login').querySelector('button');
+        button.disabled = true;
+        el('message').textContent = 'Gjenoppretter innlogging…';
+        try {
+          const data = await request('/auth/v1/token?grant_type=refresh_token', {
+            method: 'POST',
+            body: JSON.stringify({ refresh_token: saved.refresh }),
+          }).then((r) => r.json());
+          if (data.user?.id !== owner || !data.access_token || !data.refresh_token) throw Error();
+          token = data.access_token;
+          persist(data, saved.until);
+          epoch++;
+          el('remember').checked = true;
+          el('login').hidden = true;
+          el('dashboard').hidden = false;
+          await load();
+          if (token) await safeList();
+        } catch {
+          reset();
+          el('message').textContent = 'Økten er utløpt. Logg inn på nytt.';
+        } finally {
+          button.disabled = false;
+        }
+      }
+
+      async function reviewSource(x) {
+        if (!token || !selected) return;
+        if (!x.verified && !confirm('Har du selv kontrollert kilden og påstanden?')) return;
+        const s = workSeq;
+        try {
+          const rows = await request('/rest/v1/sources?id=eq.' + encodeURIComponent(x.id), {
+            method: 'PATCH',
+            headers: { Prefer: 'return=representation' },
+            body: JSON.stringify({ verified: !x.verified }),
+          }).then((r) => r.json());
+          if (s !== workSeq) return;
+          if (rows.length !== 1) throw Error();
+          await refreshWork();
+        } catch {
+          if (s === workSeq) el('workMessage').textContent = 'Kunne ikke lagre kontrollmarkering.';
+        }
+      }
+      async function productionData(id) {
+        return Promise.all([
+          request(
+            '/rest/v1/media_assets?or=(video_id.eq.' +
+              id +
+              ',video_id.is.null)&order=created_at.desc&limit=100',
+          ).then((r) => r.json()),
+          request('/rest/v1/production_jobs?video_id=eq.' + id + '&order=created_at.desc&limit=100').then(
+            (r) => r.json(),
+          ),
+        ]);
+      }
+      async function loadProduction() {
+        const s = workSeq,
+          id = selected;
+        if (!id || !token) return;
+        try {
+          const [assets, jobs] = await productionData(id);
+          if (s !== workSeq) return;
+          el('assetList').replaceChildren();
+          el('jobList').replaceChildren();
+          for (const x of assets)
+            line(
+              el('assetList'),
+              x.kind + (x.video_id ? '' : ' · Gjenbruk'),
+              x.storage_ref + ' | Rettigheter: ' + x.license,
+            );
+          for (const x of jobs)
+            line(el('jobList'), x.kind, x.status + ' · ' + x.estimated_nok + ' kr estimert');
+        } catch {
+          if (s === workSeq) el('workMessage').textContent = 'Kunne ikke hente produksjonsdata.';
+        }
+      }
+      async function planSave(e, table, body) {
+        e.preventDefault();
+        if (!token || !selected) return;
+        const s = workSeq,
+          button = e.target.querySelector('button');
+        button.disabled = true;
+        try {
+          const rows = await request('/rest/v1/' + table, {
+            method: 'POST',
+            headers: { Prefer: 'return=representation' },
+            body: JSON.stringify(body),
+          }).then((r) => r.json());
+          if (s !== workSeq) return;
+          if (rows.length !== 1) throw Error();
+          e.target.reset();
+          el('workMessage').textContent = 'Registrert.';
+          await loadProduction();
+        } catch {
+          if (s === workSeq) el('workMessage').textContent = 'Lagring kunne ikke bekreftes.';
+        } finally {
+          button.disabled = false;
+        }
+      }
+      el('assetForm').onsubmit = (e) =>
+        planSave(e, 'media_assets', {
+          video_id: el('assetShared').checked ? null : selected,
+          kind: el('assetKind').value,
+          storage_ref: el('assetRef').value.trim(),
+          license: el('assetLicense').value.trim(),
+        });
+      el('jobForm').onsubmit = (e) =>
+        planSave(e, 'production_jobs', { video_id: selected, kind: el('jobKind').value });
+      el('exportPlan').onclick = async () => {
+        const id = selected,
+          s = workSeq,
+          script = el('sceneScript').value;
+        if (!id || !script || !token) {
+          el('workMessage').textContent = 'Velg en lagret manusversjon først.';
+          return;
+        }
+        try {
+          const [idea, scripts, scenes, sources, [assets, jobs]] = await Promise.all([
+            request('/rest/v1/video_ideas?id=eq.' + id).then((r) => r.json()),
+            request('/rest/v1/scripts?id=eq.' + script + '&video_id=eq.' + id).then((r) => r.json()),
+            request('/rest/v1/scenes?script_id=eq.' + script + '&order=position.asc&limit=200').then((r) =>
+              r.json(),
+            ),
+            request('/rest/v1/sources?video_id=eq.' + id + '&limit=100').then((r) => r.json()),
+            productionData(id),
+          ]);
+          if (s !== workSeq || el('sceneScript').value !== script) return;
+          if (scripts.length !== 1 || idea.length !== 1) throw Error();
+          const plan = {
+            schema: 1,
+            format: { width: 1080, height: 1920, target_seconds: [60, 90] },
+            idea: idea[0],
+            script: scripts[0],
+            scenes,
+            sources,
+            assets,
+            jobs,
+            approval: 'not_approved',
+            execution: 'disabled',
+          };
+          const u = URL.createObjectURL(
+              new Blob([JSON.stringify(plan, null, 2)], { type: 'application/json' }),
+            ),
+            a = document.createElement('a');
+          a.href = u;
+          a.download = 'tenk-deg-plan-' + id + '.json';
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(u), 1000);
+        } catch {
+          if (s === workSeq) el('workMessage').textContent = 'Eksport mislyktes.';
+        }
+      };
+
+      function splitNarration(text) {
+        const words = text.trim().split(/\s+/).filter(Boolean);
+        if (!words.length) return [];
+        const count = Math.ceil(words.length / 18);
+        return Array.from({ length: count }, (_, i) =>
+          words
+            .slice(Math.floor((i * words.length) / count), Math.floor(((i + 1) * words.length) / count))
+            .join(' '),
+        );
+      }
+      async function getSelectedScript() {
+        const id = el('sceneScript').value;
+        if (!id || !selected) throw Error('Lagre og velg et manus først.');
+        const rows = await request('/rest/v1/scripts?id=eq.' + id + '&video_id=eq.' + selected).then((r) =>
+          r.json(),
+        );
+        if (rows.length !== 1) throw Error('Fant ikke manuset.');
+        return rows[0];
+      }
+      el('autoScenes').onclick = async () => {
+        const s = workSeq,
+          button = el('autoScenes');
+        button.disabled = true;
+        try {
+          const script = await getSelectedScript();
+          const existing = await request(
+            '/rest/v1/scenes?script_id=eq.' + script.id + '&select=id&limit=1',
+          ).then((r) => r.json());
+          if (s !== workSeq || el('sceneScript').value !== script.id) return;
+          if (existing.length)
+            throw Error(
+              'Denne manusversjonen har allerede scener. Lagre en ny manusversjon for å lage en ny plan.',
+            );
+          const chunks = splitNarration(script.narration);
+          if (!chunks.length || chunks.length > 200) throw Error('Manuset kan ikke deles inn.');
+          const rows = chunks.map((description, i) => ({
+            script_id: script.id,
+            position: i + 1,
+            description,
+            duration_seconds: Math.round((description.split(/\s+/).length / 135) * 600) / 10,
+            camera: 'Rolig innzooming',
+            animation: 'Myk overgang og tekst',
+          }));
+          await request('/rest/v1/scenes', { method: 'POST', body: JSON.stringify(rows) });
+          if (s !== workSeq) return;
+          el('autoMessage').textContent =
+            rows.length +
+            ' scener laget fra manuset. Visuelle beskrivelser må tilpasses før ferdig produksjon.';
+          await loadScenes();
+        } catch (e) {
+          if (s === workSeq) el('autoMessage').textContent = e.message;
+        } finally {
+          button.disabled = false;
+        }
+      };
+    </script>
+    <script src="editor.js"></script>
+    <script src="serier.js"></script>
+    <script>
+      restore();
+    </script>
+  </body>
+</html>
