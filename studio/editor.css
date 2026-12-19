@@ -1,0 +1,197 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  background: linear-gradient(160deg, #0b2c46 0, #061b30 58%);
+  min-height: 100vh;
+}
+main {
+  padding-block: 36px 76px;
+}
+h1 {
+  letter-spacing: -0.045em;
+  margin-bottom: 0;
+}
+h1 + p {
+  margin-top: 3px;
+  color: #bfd7e6;
+}
+h2 {
+  margin-top: 34px;
+}
+button,
+a,
+summary {
+  touch-action: manipulation;
+}
+button:hover:enabled {
+  filter: brightness(1.08);
+}
+button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+button.secondary,
+#logout,
+#cancelEdit {
+  color: #e5f2fb;
+  background: transparent;
+  border-color: #7192a9;
+}
+article,
+details,
+form {
+  overflow-wrap: anywhere;
+  min-width: 0;
+  margin: 14px 0;
+}
+article form,
+details article,
+section article {
+  margin: 0;
+}
+#login {
+  max-width: 465px;
+  margin: 10vh auto;
+  padding: 28px;
+}
+#editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 32%;
+  gap: 30px;
+  padding: clamp(16px, 4vw, 36px);
+  border: 1px solid #34617e;
+  background: linear-gradient(140deg, #194160, #0c2b44);
+  align-items: center;
+}
+#editor h3 {
+  font-size: 30px;
+  margin: 6px 0 10px;
+  letter-spacing: -0.035em;
+}
+#editor small {
+  color: #ffce6e;
+  font-weight: 700;
+  font-size: 13px;
+  letter-spacing: 0.065em;
+}
+#editor p {
+  line-height: 1.45;
+  color: #d5e6ef;
+}
+#editor button {
+  width: 100%;
+  border-radius: 10px;
+}
+#editor a {
+  display: inline-block;
+  padding: 9px 16px 9px 0;
+  color: #ffda82;
+  font-weight: 650;
+}
+#editor figure {
+  margin: 0;
+  text-align: center;
+}
+#editor video,
+.poster {
+  display: block;
+  width: 100%;
+  aspect-ratio: 9/16;
+  border-radius: 15px;
+  background: #020e1a;
+  box-shadow: 0 15px 35px #00132066;
+}
+.poster {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: radial-gradient(
+    circle at 42% 38%,
+    #ddd8b6 0%,
+    #577288 18%,
+    #162f48 30%,
+    #041528 31%,
+    #0b213d 50%,
+    #020c17 80%
+  );
+  font-weight: 900;
+  letter-spacing: 0.03em;
+}
+.poster b {
+  color: #ffc34c;
+}
+.poster:has(+ video:not([hidden])) {
+  display: none;
+}
+figcaption {
+  margin: 12px 0;
+  color: #b4cddd;
+  font-size: 0.9rem;
+}
+#driveHint {
+  display: block;
+  margin-top: 8px;
+}
+#editor progress {
+  width: 100%;
+  accent-color: #ffc043;
+}
+#editor #engineMessage {
+  font-weight: 600;
+  margin-bottom: 0;
+}
+#editor #engineInfo {
+  font-size: 14px;
+  color: #b9d7eb;
+}
+input,
+select,
+textarea {
+  color: #09223a;
+  background: #f0f6fa;
+  border: 1px solid #a7c1d0;
+}
+textarea {
+  line-height: 1.5;
+}
+@media (max-width: 600px) {
+  main {
+    padding: 16px;
+  }
+  #editor {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+  #editor figure {
+    max-width: 230px;
+    margin: auto;
+    width: 100%;
+  }
+  #editor figure:has(video[hidden]) {
+    display: none;
+  }
+  section {
+    grid-template-columns: 1fr 1fr;
+  }
+  section article {
+    padding: 12px;
+  }
+}
+body {
+  font-family: system-ui, 'Segoe UI', Arial, sans-serif;
+}
+
+/* Merkevare, serier og beslutninger */
+#studioBrand table, #studioVideos table, #studioChannels table, #studioDecisions table { width: 100%; border-collapse: collapse; font-size: 0.92em; }
+#studioBrand td, #studioVideos td, #studioChannels td, #studioDecisions td, #studioVideos th, #studioChannels th, #studioDecisions th { border-bottom: 1px solid #15364c; padding: 8px 6px; text-align: left; vertical-align: top; }
+#studioBrand td:first-child { font-weight: 700; white-space: nowrap; }
+.figur { display: flex; gap: 12px; overflow-x: auto; }
+.figur img { max-height: 320px; border-radius: 12px; background: #fff1d9; }
+#seriesWeek section { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; }
+#seriesList details { margin: 10px 0; }
+#seriesList summary { font-weight: 700; cursor: pointer; }
+#seriesWeek article strong, #seriesWeek article small { display: block; }
+#seriesWeek article strong { font-size: 1em; margin-bottom: 4px; }
+#studioVideos article { margin: 10px 0; }
+#studioVideos h3 { margin: 0 0 6px; }
