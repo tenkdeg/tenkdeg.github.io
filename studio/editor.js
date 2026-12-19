@@ -12,7 +12,9 @@ window.movieEditor = (() => {
     active,
     videoURL,
     subtitleURL,
-    forsideMs = null; // valgt forsidebilde (ms fra start)
+    forsideMs = null, // valgt bilde fra videoen (ms fra start)
+    egenForside = null, // valgt forside laget for videoen (canvas)
+    rammeValgt = false; // Ali valgte et bilde fra videoen i stedet
   const message = (text) => (el("engineMessage").textContent = text);
   const uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
   const running = (job) => ["queued", "running"].includes(job?.status);
@@ -40,8 +42,11 @@ window.movieEditor = (() => {
     el("publishResults").replaceChildren();
     el("publishMessage").textContent = "";
     for (const id of ["publishTitle", "publishBody", "publishPlaylist"]) el(id).value = "";
-    for (const id of ["titleChoices", "bodyChoices", "coverFrames"]) el(id).replaceChildren();
+    for (const id of ["titleChoices", "bodyChoices", "coverFrames", "coverDesigns"]) el(id).replaceChildren();
+    el("coverText").value = "";
     forsideMs = null;
+    egenForside = null;
+    rammeValgt = false;
   }
   function clear() {
     generation++;
@@ -224,7 +229,7 @@ window.movieEditor = (() => {
     ])
       el(id).disabled = locked;
     for (const b of [
-      ...document.querySelectorAll("#publishForm .forslag button, #coverFrames button"),
+      ...document.querySelectorAll("#publishForm .forslag button, #coverFrames button, #coverDesigns button, #coverText"),
       ...kanalBokser(),
       ...document.querySelectorAll('[name="publishWhen"]'),
     ])
@@ -290,6 +295,7 @@ window.movieEditor = (() => {
       lockPublish(false);
       el("publishButton").textContent = "Prøv igjen";
       if (order.thumbnail_ms != null) forsideMs = order.thumbnail_ms;
+      if (order.thumbnail_ms != null) rammeValgt = true;
       if (active && !el("coverFrames").children.length) lagForsider(active, g, order.thumbnail_ms);
       return;
     }
@@ -344,6 +350,7 @@ window.movieEditor = (() => {
       if (f.playlist) el("publishPlaylist").value = f.playlist;
       visValg("titleChoices", "publishTitle", f.titler);
       visValg("bodyChoices", "publishBody", f.beskrivelser);
+      el("coverText").value = (f.hook || f.title || "").toUpperCase().slice(0, 60);
       lagForsider(job, g);
     }
     if (!el("publishAt").value) el("publishAt").value = forslagTid();
@@ -380,6 +387,7 @@ window.movieEditor = (() => {
         title: video.publish_title,
         body: video.publish_body || "",
         playlist,
+        hook: video.hook || "",
         titler: unike(video.publish_title, alt.titler || []),
         beskrivelser: unike(video.publish_body, alt.beskrivelser || []),
       };
@@ -396,7 +404,7 @@ window.movieEditor = (() => {
     ]
       .filter(Boolean)
       .join("\n\n");
-    return { title: t.slice(0, 100), body: body.slice(0, 2200), playlist };
+    return { title: t.slice(0, 100), body: body.slice(0, 2200), playlist, hook: video?.hook || "" };
   }
   // Viser forslagene som knapper. Et klikk fyller feltet; Ali kan fortsatt skrive om teksten.
   function visValg(boksId, feltId, liste = []) {
@@ -424,6 +432,7 @@ window.movieEditor = (() => {
   async function lagForsider(job, g, valgt = null) {
     const boks = el("coverFrames");
     boks.replaceChildren();
+    rammer.length = 0;
     if (!videoURL) return;
     const v = document.createElement("video");
     v.muted = true;
@@ -451,7 +460,9 @@ window.movieEditor = (() => {
       b.append(c, document.createTextNode(t.toFixed(1).replace(".", ",") + " s"));
       b.onclick = () => {
         forsideMs = ms;
-        for (const x of boks.children) x.setAttribute("aria-pressed", String(x === b));
+        egenForside = null;
+        rammeValgt = true;
+        merkForside(b);
       };
       boks.append(b);
       await new Promise((ok) => {
@@ -462,8 +473,206 @@ window.movieEditor = (() => {
       if (g !== generation) return;
       try {
         c.getContext("2d").drawImage(v, 0, 0, c.width, c.height);
+        const stor = document.createElement("canvas");
+        stor.width = 1080;
+        stor.height = 1920;
+        stor.getContext("2d").drawImage(v, 0, 0, 1080, 1920);
+        rammer.push(stor);
       } catch {}
     }
+    await tegnDesign(g).catch(() => {});
+  }
+  function merkForside(valgt) {
+    for (const x of document.querySelectorAll("#coverFrames button, #coverDesigns button"))
+      x.setAttribute("aria-pressed", String(x === valgt));
+  }
+
+  // ---------- Forsider laget for videoen (kode, 0 kr) ----------
+  // Tre maler i merkevarefargene: figuren, stor tekst og bilder fra videoen. Den valgte lastes opp
+  // ved godkjenning og legges inn sist i videoen for TikTok/Instagram (se production/publish/forside.mjs).
+  const rammer = [];
+  let fonterKlare, figurBilde;
+  function lastRessurser() {
+    fonterKlare ||= Promise.all(
+      [800, 900].map((w) =>
+        new FontFace("TDMont", "url(fonts/montserrat-latin-" + w + "-normal.woff2)", { weight: String(w) })
+          .load()
+          .then((f) => document.fonts.add(f)),
+      ),
+    ).catch(() => null);
+    figurBilde ||= new Promise((ok) => {
+      const i = new Image();
+      i.onload = () => ok(i);
+      i.onerror = () => ok(null);
+      i.src = "bilder/figur-vinker.svg";
+    });
+    return Promise.all([fonterKlare, figurBilde]);
+  }
+  function brytTekst(ctx, tekst, maksBredde, start, minst, maksLinjer) {
+    for (let size = start; size >= minst; size -= 6) {
+      ctx.font = "900 " + size + "px TDMont, system-ui, sans-serif";
+      const linjer = [];
+      let linje = "";
+      for (const ord of tekst.split(/\s+/).filter(Boolean)) {
+        const prøv = linje ? linje + " " + ord : ord;
+        if (ctx.measureText(prøv).width <= maksBredde || !linje) linje = prøv;
+        else {
+          linjer.push(linje);
+          linje = ord;
+        }
+      }
+      if (linje) linjer.push(linje);
+      if (linjer.length <= maksLinjer && linjer.every((l) => ctx.measureText(l).width <= maksBredde)) return { linjer, size };
+    }
+    ctx.font = "900 " + minst + "px TDMont, system-ui, sans-serif";
+    return { linjer: [tekst], size: minst };
+  }
+  function skrivTekst(ctx, tekst, { y, farge = "#FFF1D9", aksent = "#FFBE00", maksBredde = 940, start = 150, maksLinjer = 4 }) {
+    const { linjer, size } = brytTekst(ctx, tekst, maksBredde, start, 64, maksLinjer);
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    const høyde = size * 1.08;
+    linjer.forEach((l, i) => {
+      const yy = y + i * høyde;
+      ctx.shadowColor = "rgba(0,0,0,.55)";
+      ctx.shadowBlur = 18;
+      ctx.shadowOffsetY = 8;
+      // Siste linje i gult løfter nøkkelordet, som i undertekstene.
+      ctx.fillStyle = i === linjer.length - 1 && linjer.length > 1 ? aksent : farge;
+      ctx.fillText(l, 540, yy);
+    });
+    ctx.shadowColor = "transparent";
+    return y + linjer.length * høyde;
+  }
+  function abMerker(ctx, y) {
+    for (const [x, farge, mørk, bokstav] of [
+      [370, "#E84848", "#8B2B2B", "A"],
+      [710, "#2E86DE", "#1B5085", "B"],
+    ]) {
+      ctx.fillStyle = mørk;
+      ctx.beginPath();
+      ctx.arc(x, y + 10, 92, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = farge;
+      ctx.beginPath();
+      ctx.arc(x, y, 92, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#fff";
+      ctx.font = "900 110px TDMont, system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(bokstav, x, y + 6);
+    }
+  }
+  function bakgrunn(ctx, cx, cy) {
+    const r = ctx.createRadialGradient(cx, cy, 60, cx, cy, 1500);
+    r.addColorStop(0, "#164668");
+    r.addColorStop(1, "#05141F");
+    ctx.fillStyle = r;
+    ctx.fillRect(0, 0, 1080, 1920);
+  }
+  const maler = [
+    // 1: mørk flate med stor tekst øverst, scenen fra åpningen nederst (uten tekstene fra videoen)
+    (ctx, tekst, ab) => {
+      bakgrunn(ctx, 540, 500);
+      if (rammer[0]) ctx.drawImage(rammer[0], 0, 1000, 1080, 920, 0, 1000, 1080, 920);
+      const t = ctx.createLinearGradient(0, 960, 0, 1250);
+      t.addColorStop(0, "rgba(9,34,52,1)");
+      t.addColorStop(1, "rgba(9,34,52,0)");
+      ctx.fillStyle = t;
+      ctx.fillRect(0, 960, 1080, 290);
+      const slutt = skrivTekst(ctx, tekst, { y: 260, maksLinjer: 4, start: 140 });
+      if (ab) abMerker(ctx, Math.min(slutt + 70, 900));
+    },
+    // 2: figuren stor på mørk bakgrunn, tekst over
+    (ctx, tekst, ab, figur) => {
+      bakgrunn(ctx, 540, 1250);
+      if (rammer[2]) {
+        ctx.globalAlpha = 0.18;
+        ctx.filter = "blur(18px)";
+        ctx.drawImage(rammer[2], 0, 0);
+        ctx.filter = "none";
+        ctx.globalAlpha = 1;
+      }
+      if (figur) ctx.drawImage(figur, 150, 1120, 780, 780 * (1280 / 940));
+      const slutt = skrivTekst(ctx, tekst, { y: 300 });
+      if (ab) abMerker(ctx, Math.min(slutt + 70, 1000));
+    },
+    // 3: gult tekstfelt over et uskarpt bilde fra videoen, figuren nede til høyre
+    (ctx, tekst, ab, figur) => {
+      const bilde = rammer[2] || rammer[0];
+      if (bilde) {
+        ctx.filter = "blur(14px) brightness(.55)";
+        ctx.drawImage(bilde, -40, -40, 1160, 2000);
+        ctx.filter = "none";
+      } else bakgrunn(ctx, 540, 900);
+      ctx.save();
+      ctx.translate(540, 560);
+      ctx.rotate(-0.035);
+      ctx.fillStyle = "#FFBE00";
+      ctx.fillRect(-600, -320, 1200, 640);
+      ctx.restore();
+      skrivTekst(ctx, tekst, { y: 380, farge: "#08243B", aksent: "#08243B", maksBredde: 900, start: 140 });
+      if (ab) {
+        ctx.save();
+        ctx.translate(-160, 0);
+        abMerker(ctx, 1080);
+        ctx.restore();
+      }
+      if (figur) ctx.drawImage(figur, 520, 1100, 560, 560 * (1280 / 940));
+    },
+  ];
+  let tegnTimer;
+  async function tegnDesign(g) {
+    const boks = el("coverDesigns");
+    const [, figur] = await lastRessurser();
+    if (g !== generation) return;
+    const tekst = el("coverText").value.trim() || el("publishTitle").value.trim().toUpperCase();
+    const ab = /\bELLER\b/i.test(tekst) && /skriv a eller b/i.test(el("publishBody").value + " A eller B");
+    const valgtNr = egenForside ? [...boks.children].findIndex((b) => b.querySelector("canvas") === egenForside) : -1;
+    const velg = valgtNr >= 0 ? valgtNr : rammeValgt ? -1 : 0;
+    boks.replaceChildren();
+    maler.forEach((mal, i) => {
+      const c = document.createElement("canvas");
+      c.width = 1080;
+      c.height = 1920;
+      const ctx = c.getContext("2d");
+      mal(ctx, tekst, ab, figur);
+      const b = document.createElement("button");
+      b.type = "button";
+      b.setAttribute("aria-label", "Forside " + (i + 1));
+      b.append(c, document.createTextNode("Forside " + (i + 1)));
+      b.onclick = () => {
+        egenForside = c;
+        forsideMs = null;
+        merkForside(b);
+      };
+      boks.append(b);
+      if (i === velg) {
+        egenForside = c;
+        forsideMs = null;
+        merkForside(b);
+      }
+    });
+  }
+  el("coverText").addEventListener("input", () => {
+    clearTimeout(tegnTimer);
+    tegnTimer = setTimeout(() => tegnDesign(generation), 250);
+  });
+  async function lastOppForside() {
+    if (!egenForside) return {};
+    const blob = await new Promise((ok) => egenForside.toBlob(ok, "image/png"));
+    if (!blob) throw Error("Kunne ikke lage forsidebildet.");
+    const sum = [...new Uint8Array(await crypto.subtle.digest("SHA-256", await blob.arrayBuffer()))]
+      .map((b) => b.toString(16).padStart(2, "0"))
+      .join("");
+    const sti = "forsider/" + crypto.randomUUID() + ".png";
+    await request("/storage/v1/object/" + bucket + "/" + sti, {
+      method: "POST",
+      headers: { "Content-Type": "image/png" },
+      body: blob,
+    });
+    return { cover_path: sti, cover_sha256: sum };
   }
   // Forslag: neste dag kl. 18 (Ali velger selv; feltet kan endres fritt).
   function forslagTid() {
@@ -520,6 +729,7 @@ window.movieEditor = (() => {
     lockPublish(true);
     el("publishMessage").textContent = "Lagrer godkjenningen …";
     try {
+      const forside = await lastOppForside();
       const [order] = await rest("studio_publish", {
         method: "POST",
         headers: { Prefer: "return=representation" },
@@ -532,7 +742,8 @@ window.movieEditor = (() => {
           playlist,
           share_now: shareNow,
           publish_at: publishAt ? publishAt.toISOString() : null,
-          thumbnail_ms: forsideMs,
+          thumbnail_ms: egenForside ? null : forsideMs,
+          ...forside,
         }),
       });
       if (g !== generation) return;

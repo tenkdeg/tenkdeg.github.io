@@ -232,8 +232,8 @@
         line-height: 1.5;
       }
     </style>
-    <link rel="stylesheet" href="editor.css?v=812c862415" />
-    <link rel="stylesheet" href="design.css?v=812c862415" />
+    <link rel="stylesheet" href="editor.css?v=1efe69c502" />
+    <link rel="stylesheet" href="design.css?v=1efe69c502" />
   </head>
   <body>
     <main>
@@ -602,8 +602,13 @@
             >
             <fieldset id="coverPick">
               <legend>Forsidebilde på TikTok og Instagram</legend>
-              <p>Velg et bilde fra videoen. YouTube velger selv for Shorts.</p>
-              <div id="coverFrames" role="group" aria-label="Forsidebilde"></div>
+              <p>Velg en av tre forsider laget for videoen, eller et bilde fra videoen. YouTube velger selv for Shorts.</p>
+              <label
+                >Tekst på forsiden<input id="coverText" maxlength="60"
+              /></label>
+              <div id="coverDesigns" role="group" aria-label="Forsider laget for videoen"></div>
+              <p class="liten">Eller et bilde fra videoen:</p>
+              <div id="coverFrames" role="group" aria-label="Bilde fra videoen"></div>
             </fieldset>
             <div class="choices" role="radiogroup" aria-label="Når">
               <label
@@ -1524,8 +1529,8 @@
         }
       };
     </script>
-    <script src="editor.js?v=812c862415"></script>
-    <script src="serier.js?v=812c862415"></script>
+    <script src="editor.js?v=1efe69c502"></script>
+    <script src="serier.js?v=1efe69c502"></script>
     <script>
       restore();
     </script>
