@@ -24,7 +24,8 @@ window.movieEditor = (() => {
     el("approveScript").disabled = locked || !!info?.approved;
     el("approveScript").textContent =
       info?.approved && !isDirty() ? "Manus godkjent" : "Godkjenn manus";
-    el("makeMovie").disabled = locked || !info?.approved;
+    el("makeMovie").disabled =
+      locked || !info?.approved || ["ko", "arbeider"].includes(info?.bestilling?.status);
     el("silentMovie").disabled = locked || !info?.approved;
     el("progress").hidden = !value;
   }
@@ -94,7 +95,7 @@ window.movieEditor = (() => {
       (info.scenes === 1 ? " scene" : " scener") +
       " · " +
       info.characters +
-      " tegn · Lages på GitHub Actions (gratis), tar vanligvis 3–8 minutter.";
+      " tegn · Claude lager videoen (stemme, bilder, kontroll). Tar vanligvis 2–5 timer.";
   }
   async function refresh() {
     clear();
@@ -119,6 +120,9 @@ window.movieEditor = (() => {
             "&order=created_at.desc&limit=1",
         ),
       ]);
+      const bestillinger = await rest(
+        "studio_bestilling?script_id=eq." + scriptId + "&order=created_at.desc&limit=1",
+      ).catch(() => []);
       if (g !== generation) return;
       if (!script) throw Error("Manuset finnes ikke.");
       info = {
@@ -132,7 +136,9 @@ window.movieEditor = (() => {
       el("creativeBrief").hidden = false;
       busy(false);
       dirty();
+      info.bestilling = bestillinger[0] || null;
       if (jobs[0]) await track(jobs[0], g);
+      else visBestilling();
     } catch (e) {
       error(e, g);
     }
@@ -836,7 +842,52 @@ window.movieEditor = (() => {
       error(e, g);
     }
   };
-  el("makeMovie").onclick = () => start("martin");
+  // «Bestill video»: Claude lager videoen på Billett-nivå (planlagt oppgave hver time).
+  const anslag = (tegn) => Math.max(100, Math.ceil((tegn * 0.5) / 50) * 50);
+  const klokke = (t) => new Date(t).toLocaleString("nb-NO", { weekday: "short", hour: "2-digit", minute: "2-digit" });
+  function visBestilling() {
+    const b = info?.bestilling;
+    if (!b) return;
+    const aktiv = b.status === "ko" || b.status === "arbeider";
+    if (b.status === "ko") message("Bestilt " + klokke(b.created_at) + ". Claude starter innen en time. Du får se videoen her når den er klar.");
+    else if (b.status === "arbeider") message("Claude lager videoen nå" + (b.melding ? ": " + b.melding : "."));
+    else if (b.status === "feilet") message("Bestillingen feilet: " + (b.melding || "ukjent feil") + " Du kan bestille på nytt.");
+    else if (b.status === "klar") message("Videoen er klar. Last siden på nytt hvis den ikke vises.");
+    el("makeMovie").disabled = aktiv || !info.approved;
+    el("makeMovie").textContent = aktiv ? "Video bestilt" : "Bestill video";
+  }
+  async function bestill() {
+    const g = generation;
+    if (!info?.approved) return;
+    if (isDirty()) {
+      message("Manuset er endret. Lagre og godkjenn det før du bestiller video.");
+      return;
+    }
+    const k = anslag(info.characters);
+    if (
+      !confirm(
+        "Bestille video av dette manuset?\n\nClaude lager stemmen med Martin (ca. " +
+          k +
+          " kreditter), sjekker uttalen, lager bildene og kontrollerer alt før du ser det. Tar vanligvis 2–5 timer.",
+      )
+    )
+      return;
+    busy(true);
+    try {
+      const [b] = await rest("studio_bestilling", {
+        method: "POST",
+        headers: { Prefer: "return=representation" },
+        body: JSON.stringify({ script_id: info.scriptId, kreditter_ok: true, kreditt_anslag: k }),
+      });
+      if (g !== generation) return;
+      busy(false);
+      info.bestilling = b;
+      visBestilling();
+    } catch (e) {
+      error(e, g);
+    }
+  }
+  el("makeMovie").onclick = () => bestill();
   el("silentMovie").onclick = () => start("preview");
   el("creativeBrief").onclick = async () => {
     if (!info) return;
