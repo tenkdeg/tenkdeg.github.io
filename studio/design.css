@@ -307,3 +307,83 @@ body.inne main {
   font-size: 0.85em;
   opacity: 0.8;
 }
+
+/* ---------- 20.12: videoside, varsler, lengde, lenker ---------- */
+.tilbake {
+  margin: 0 0 4px;
+  font-size: 14px;
+}
+.undertittel {
+  color: var(--dempet);
+  margin: -6px 0 18px;
+}
+.varsel {
+  border: 1px solid rgba(255, 120, 90, 0.55);
+  background: rgba(255, 120, 90, 0.1);
+  border-radius: 12px;
+  padding: 14px 18px;
+  margin: 0 0 16px;
+}
+.varsel.mild {
+  border-color: rgba(255, 190, 0, 0.45);
+  background: rgba(255, 190, 0, 0.08);
+}
+.varsel strong {
+  font-size: 17px;
+  margin: 0 0 4px;
+}
+.varsel p {
+  margin: 4px 0;
+}
+.plandag.dag-mangler {
+  border-color: rgba(255, 120, 90, 0.6);
+  box-shadow: inset 0 3px 0 rgba(255, 120, 90, 0.8), var(--skygge);
+}
+.plandag.dag-klar,
+.plandag.dag-bestilt {
+  box-shadow: inset 0 3px 0 var(--gul), var(--skygge);
+}
+.plandag.dag-ok {
+  box-shadow: inset 0 3px 0 var(--turkis), var(--skygge);
+}
+.manustekst {
+  white-space: pre-wrap;
+  line-height: 1.6;
+  background: rgba(255, 241, 217, 0.04);
+  border-radius: 10px;
+  padding: 14px 16px;
+}
+.kanaler {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin: 8px 0 4px;
+  font-size: 14px;
+}
+.kanaler span {
+  color: var(--dempet);
+}
+small.tall {
+  display: block;
+  margin: 2px 0 6px;
+}
+#kildeDel ul {
+  padding-left: 18px;
+  font-size: 14px;
+}
+#kildeDel a {
+  color: var(--gul);
+}
+.poster span {
+  align-self: end;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: var(--dempet);
+  padding: 24px;
+  text-align: center;
+}
+.plandag select {
+  font-size: 13px;
+  padding: 8px;
+}
