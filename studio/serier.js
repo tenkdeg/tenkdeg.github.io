@@ -42,6 +42,7 @@ window.studioContent = (() => {
   const ukedager = ['sondag', 'mandag', 'tirsdag', 'onsdag', 'torsdag', 'fredag', 'lordag'];
   const kort = ['søn', 'man', 'tir', 'ons', 'tor', 'fre', 'lør'];
   const VIS_PER_SERIE = 3;
+  const EIER = '037db6d5-2340-41a9-a92f-6a281665f6b4';
 
   let req = null,
     data = null,
@@ -68,14 +69,35 @@ window.studioContent = (() => {
     return x;
   }
   const serie = (id) => data.serier.find((s) => s.id === id);
+  // Samme navn overalt (Ali 20.12): tittelen fra publiseringen eller manusforslaget, ellers idéen.
+  function navnIde(i) {
+    const m = manus[nokkel(i)];
+    const v = m?.video_id ? videoer[m.video_id] : null;
+    return renTittel(v?.publish_title || m?.publish_title || i.hook);
+  }
+  const tittelFor = (vid) => renTittel(videoer[vid]?.publish_title || videoer[vid]?.title || '');
+  function undertittelFor(vid) {
+    const v = videoer[vid];
+    const deler = [];
+    if (v?.publish_playlist) deler.push(v.publish_playlist);
+    if (v?.utfall_av) deler.push('Utfall ' + (v.utfall_side || '') + ' av «' + navnPa(videoer[v.utfall_av]) + '»');
+    const st = status[vid];
+    const p = publisert[vid];
+    if (p?.publish_at && new Date(p.publish_at) <= new Date()) deler.push('Publisert ' + dato(p.publish_at) + ' kl. ' + klokke(p.publish_at));
+    else if (p) deler.push('Planlagt ' + (p.publish_at ? dato(p.publish_at) + ' kl. ' + klokke(p.publish_at) : ''));
+    else if (st) deler.push(statusTekst[st.st]?.[0] || '');
+    return deler.filter(Boolean).join(' · ');
+  }
   const ideFor = (key) => ideer.find((i) => nokkel(i) === key);
 
   // ---------- Meny ----------
   function visSide(navn) {
     if (!document.querySelector('.view[data-view="' + navn + '"]')) navn = 'hjem';
+    // Videosiden viser én åpnet video. Uten en åpnet video (f.eks. etter innlasting) vises listen.
+    if (navn === 'video' && $('work')?.hidden) navn = 'videoer';
     for (const v of document.querySelectorAll('.view')) v.hidden = v.dataset.view !== navn;
     for (const a of document.querySelectorAll('#menu a'))
-      if (a.dataset.view === navn) a.setAttribute('aria-current', 'page');
+      if (a.dataset.view === (navn === 'video' ? 'videoer' : navn)) a.setAttribute('aria-current', 'page');
       else a.removeAttribute('aria-current');
     window.scrollTo(0, 0);
   }
@@ -118,7 +140,7 @@ window.studioContent = (() => {
       day: dag,
       series: seriesId,
       idea_key: key || null,
-      title: ide ? renTittel(ide.hook) : null,
+      title: ide ? navnIde(ide) : null,
       updated_at: new Date().toISOString(),
     };
     await req('/rest/v1/studio_plan?on_conflict=day', {
@@ -137,8 +159,16 @@ window.studioContent = (() => {
   function manusStatus(key) {
     const m = manus[key];
     if (!m) return tag('small', 'Manus: skrives ved neste påfyll kl. 07', 'status-vent');
-    if (m.status === 'godkjent') return tag('small', m.video_id ? 'Video påbegynt ✓' : 'Manus godkjent ✓', 'status-ok');
-    return tag('small', 'Manus klart: les og godkjenn', 'status-vent');
+    const lang = ' · ca. ' + sekunder(m.narration) + ' sek';
+    if (m.video_id) {
+      const st = status[m.video_id]?.st;
+      if (st === 'lager') return tag('small', 'Claude lager videoen nå', 'status-vent');
+      if (st === 'gjennomgang') return tag('small', 'Video klar til gjennomgang', 'status-vent');
+      if (st === 'feilet') return tag('small', 'Bestillingen feilet. Åpne videoen og bestill på nytt.', 'status-vent');
+      return tag('small', 'Manus godkjent, video ikke bestilt ennå' + lang, 'status-vent');
+    }
+    if (m.status === 'godkjent') return tag('small', 'Manus godkjent, video ikke bestilt ennå' + lang, 'status-vent');
+    return tag('small', 'Manus klart: les og bestill' + lang, 'status-vent');
   }
   function lesManus(key) {
     apen = key;
@@ -261,14 +291,16 @@ window.studioContent = (() => {
       const key = nokkel(valgt),
         m = manus[key],
         rad = tag('div', null, 'stem');
-      a.append(tag('p', renTittel(valgt.hook)), (m?.video_id && pubStatus(m.video_id)) || manusStatus(key));
-      if (s && m?.status === 'godkjent')
-        rad.append(knapp(m.video_id ? 'Åpne video' : 'Bestill video', () => lagVideo(s, valgt).catch(() => alert('Kunne ikke lage videoen. Prøv igjen.')), ''));
-      else if (m) rad.append(knapp('Les manus', () => lesManus(key), ''));
+      a.append(tag('p', navnIde(valgt)), (m?.video_id && pubStatus(m.video_id)) || manusStatus(key));
+      if (s && m?.video_id) rad.append(knapp('Åpne video', () => lagVideo(s, valgt).catch(() => alert('Kunne ikke åpne videoen.')), ''));
+      else if (s && m) {
+        rad.append(knapp('Les manus', () => lesManus(key)));
+        rad.append(knapp('✓ Godkjenn og bestill', () => godkjennOgBestill(s, valgt).catch(bestillFeil), ''));
+      }
       if (!(m?.video_id && publisert[m.video_id]))
         rad.append(
           knapp('Fjern', () => {
-            if (confirm('Fjerne «' + renTittel(valgt.hook) + '» fra ' + dag + '? Idéen blir liggende under «Likte idéer».'))
+            if (confirm('Fjerne «' + navnIde(valgt) + '» fra ' + dag + '? Idéen blir liggende under «Likte idéer».'))
               lagrePlan(dag, id, null).catch(() => alert('Kunne ikke fjerne.'));
           }),
         );
@@ -289,22 +321,40 @@ window.studioContent = (() => {
       });
       a.append(b);
     }
-    if (full && !(valgt && ferdig(nokkel(valgt)))) {
-      // Likte idéer fra dagens serie først, deretter likte idéer fra andre serier.
-      // Bare idéer som ikke er planlagt en annen dag og ikke allerede er laget og planlagt/publisert.
+    if (full && !(valgt && manus[nokkel(valgt)]?.video_id)) {
+      // Alle idéer med ferdig manus kan velges rett på en dag (Ali 20.12: færre klikk).
+      // Likte først, deretter dagens serie. Ikke idéer du har sagt nei til, som er planlagt en
+      // annen dag eller som allerede har video.
       const opptatt = new Set(Object.values(plan).filter((r) => r.day !== dag && r.idea_key).map((r) => r.idea_key));
-      const likte = ideer
-        .filter((i) => stemmer[nokkel(i)] === 'like' && !opptatt.has(nokkel(i)) && !ferdig(nokkel(i)))
-        .sort((x, y) => (y.serie === id) - (x.serie === id));
+      const kan = ideer
+        .filter((i) => {
+          const k = nokkel(i);
+          return manus[k] && !manus[k].video_id && stemmer[k] !== 'dislike' && !opptatt.has(k) && serie(i.serie);
+        })
+        .sort((x, y) => (stemmer[nokkel(y)] === 'like') - (stemmer[nokkel(x)] === 'like') || (y.serie === id) - (x.serie === id));
       const velg = tag('select');
       velg.setAttribute('aria-label', 'Velg idé for ' + dag);
-      velg.append(new Option(likte.length ? (valgt ? 'Bytt til en annen likt idé …' : 'Velg en likt idé …') : 'Lik en idé først', ''));
-      for (const i of likte)
+      velg.append(new Option(kan.length ? (valgt ? 'Bytt idé …' : 'Velg idé …') : 'Ingen idéer med manus ennå', ''));
+      for (const i of kan)
         velg.append(
-          new Option((i.serie === id ? '' : '(' + (serie(i.serie)?.navn || i.serie) + ') ') + renTittel(i.hook), nokkel(i), false, valgt && nokkel(i) === nokkel(valgt)),
+          new Option(
+            (stemmer[nokkel(i)] === 'like' ? '👍 ' : '') + (i.serie === id ? '' : '(' + serie(i.serie).navn + ') ') + navnIde(i) + ' · ca. ' + sekunder(manus[nokkel(i)].narration) + ' s',
+            nokkel(i),
+            false,
+            valgt && nokkel(i) === nokkel(valgt),
+          ),
         );
-      velg.disabled = !likte.length;
-      velg.onchange = () => velg.value && lagrePlan(dag, ideFor(velg.value)?.serie || id, velg.value).catch(() => alert('Kunne ikke lagre planen.'));
+      velg.disabled = !kan.length;
+      velg.onchange = async () => {
+        if (!velg.value) return;
+        const key = velg.value;
+        try {
+          await lagrePlan(dag, ideFor(key)?.serie || id, key);
+          if (stemmer[key] !== 'like') await stem(key, 'like');
+        } catch {
+          alert('Kunne ikke lagre planen.');
+        }
+      };
       a.append(velg);
     }
     return a;
@@ -320,18 +370,99 @@ window.studioContent = (() => {
       if (!v || v.utfall_av || !p.publish_at || iPlan.has(vid)) continue;
       pubDag[isoDag(new Date(new Date(p.publish_at).setHours(12, 0, 0, 0)))] = v;
     }
-    const uke = tag('section', null, 'plan');
     const um = utfallsdager();
-    uke.append(...dager(7).map((d) => dagKort(d, false, um)));
+    const merk = (d, kort) => {
+      const st = dagVideo(d, um);
+      kort.classList.add('dag-' + st);
+      return kort;
+    };
+    const uke = tag('section', null, 'plan');
+    uke.append(...dager(7).map((d) => merk(d, dagKort(d, false, um))));
     $('planWeek').replaceChildren(uke);
     const to = tag('section', null, 'plan');
-    to.append(...dager(14).map((d) => dagKort(d, true, um)));
+    to.append(...dager(14).map((d) => merk(d, dagKort(d, true, um))));
     $('planDays').replaceChildren(to);
+    tegnVarsel(um);
+  }
+  // Har dagen en video? ok = planlagt/publisert, klar = venter på din gjennomgang,
+  // bestilt = Claude lager den, mangler = ingen video ennå.
+  function dagVideo(d, um) {
+    const dag = isoDag(d);
+    const u = um[dag];
+    if (u) {
+      const kand = Object.values(videoer).filter((x) => u.valg?.id && x.utfall_av === u.valg.id);
+      const planlagt = kand.filter((x) => publisert[x.id]).sort((x, y) => new Date(publisert[x.id].publish_at || 0) - new Date(publisert[y.id].publish_at || 0));
+      if (u.nr === 1 ? planlagt[0] : planlagt[1]) return 'ok';
+      return kand.length ? 'klar' : 'mangler';
+    }
+    if (pubDag[dag]) return 'ok';
+    const key = plan[dag]?.idea_key;
+    const vid = key && manus[key]?.video_id;
+    if (vid && publisert[vid]) return 'ok';
+    if (vid && status[vid]?.st === 'gjennomgang') return 'klar';
+    if (vid && status[vid]?.st === 'lager') return 'bestilt';
+    return 'mangler';
+  }
+  // Varsel på Hjem (Ali 20.12): dager uten video de neste 7 dagene, og fristen for å bestille.
+  // En video tar 2–5 timer, og Claude jobber kl. 07–23. Bestill senest dagen før kl. 18,
+  // så videoen er klar til gjennomgang samme kveld.
+  function tegnVarsel(um) {
+    const boks = $('planVarsel');
+    if (!boks) return;
+    const sju = dager(7);
+    const mangler = sju.filter((d) => dagVideo(d, um) === 'mangler');
+    const klar = sju.filter((d) => dagVideo(d, um) === 'klar');
+    const navn = (d) => kort[d.getDay()] + ' ' + d.getDate() + '.' + (d.getMonth() + 1) + '.';
+    const linjer = [];
+    if (mangler.length) {
+      const forste = mangler[0];
+      const frist = new Date(forste);
+      frist.setDate(frist.getDate() - 1);
+      frist.setHours(18, 0, 0, 0);
+      linjer.push(
+        tag('strong', mangler.length === 1 ? '1 dag uten video de neste 7 dagene' : mangler.length + ' dager uten video de neste 7 dagene'),
+        tag('p', 'Mangler: ' + mangler.map(navn).join(', ')),
+        tag(
+          'p',
+          frist > new Date()
+            ? 'Neste frist: bestill videoen til ' + navn(forste) + ' senest ' + kort[frist.getDay()] + ' ' + frist.getDate() + '.' + (frist.getMonth() + 1) + '. kl. 18.'
+            : 'Videoen til ' + navn(forste) + ' bør bestilles nå. Den tar 2–5 timer.',
+        ),
+      );
+    }
+    if (klar.length) linjer.push(tag('p', 'Venter på din gjennomgang: ' + klar.map(navn).join(', ')));
+    boks.className = mangler.length ? 'varsel' : klar.length ? 'varsel mild' : '';
+    boks.replaceChildren(...linjer);
+    boks.hidden = !linjer.length;
   }
 
   // ---------- Manus ----------
   const ord = (t) => (t.trim() ? t.trim().split(/\s+/).length : 0);
-  const sekunder = (t) => Math.ceil((ord(t) / 135) * 60);
+  // Martin leser ca. 145 ord i minuttet (sollys: 91,6 s; Billett: 119 s med pauser).
+  const sekunder = (t) => Math.ceil((ord(t) / 145) * 60);
+  // Lengdemålet for serien (brand/serier.json), ellers fellesmålet.
+  function maalFor(serieId) {
+    const s = serieId && data?.serier?.find((x) => x.id === serieId || x.navn === serieId);
+    return s?.lengdeSekunder || data?.felles?.lengdeSekunder || [95, 120];
+  }
+  const serieForVideo = (vid) => videoer[vid]?.publish_playlist || null;
+  // «ca. 92 sek · mål 60–120 sek · 1 321 av maks 1 600 tegn», med varsel utenfor målet.
+  function lengde(tekst, serieEllerVideo) {
+    const t = String(tekst || '').trim();
+    const sek = sekunder(t);
+    const [min, maks] = maalFor(videoer[serieEllerVideo] ? serieForVideo(serieEllerVideo) : serieEllerVideo);
+    const tegn = [...t].length;
+    let vurdering = 'passer';
+    if (sek < min) vurdering = 'kortere enn målet';
+    if (sek > maks) vurdering = 'lengre enn målet';
+    return {
+      sekunder: sek,
+      ok: vurdering === 'passer',
+      tekst:
+        'Videoen blir ca. ' + sek + ' sek (' + ord(t) + ' ord). Mål for serien: ' + min + '–' + maks + ' sek, ' + vurdering + '. ' +
+        tegn.toLocaleString('nb-NO') + ' av maks 1 600 tegn.',
+    };
+  }
   async function lagreManus(key, narration, status) {
     const r = await req('/rest/v1/studio_manus?idea_key=eq.' + encodeURIComponent(key), {
       method: 'PATCH',
@@ -359,7 +490,12 @@ window.studioContent = (() => {
     felt.maxLength = 1600;
     felt.setAttribute('aria-label', 'Manus');
     const info = tag('small');
-    const oppdater = () => (info.textContent = ord(felt.value) + ' ord · ca. ' + sekunder(felt.value) + ' sek (mål 95–120 sek)');
+    const serieId = key.split(':')[0];
+    const oppdater = () => {
+      const l = lengde(felt.value, serieId);
+      info.textContent = l.tekst;
+      info.className = l.ok ? 'status-ok' : 'status-vent';
+    };
     felt.oninput = oppdater;
     oppdater();
     boks.append(felt, info);
@@ -390,80 +526,145 @@ window.studioContent = (() => {
         melding.textContent = 'Kunne ikke lagre. Prøv igjen.';
       }
     };
-    if (m.video_id) boks.append(tag('p', 'Videoen er påbegynt. Endringer i manus gjør du nå i arbeidsrommet på forsiden.'));
-    else if (m.status === 'godkjent') rad.append(knapp('Angre godkjenning', lagre('utkast')));
+    const ide = ideFor(key),
+      s = ide && serie(ide.serie);
+    if (m.video_id) {
+      felt.readOnly = true;
+      boks.append(tag('p', 'Videoen er laget eller bestilt fra dette manuset.'));
+      if (s) rad.append(knapp('Åpne video', () => lagVideo(s, ide).catch(() => alert('Kunne ikke åpne videoen.')), ''));
+      boks.append(rad);
+      return boks;
+    }
+    // Ett trykk: godkjenn teksten slik den står i feltet og bestill videoen.
+    if (s) rad.append(knapp('✓ Godkjenn og bestill video', () => godkjennOgBestill(s, ide, felt.value).catch(bestillFeil), ''));
+    if (m.status === 'godkjent') rad.append(knapp('Angre godkjenning', lagre('utkast')));
     else if (stemmer[key] !== 'like')
       rad.append(
         knapp(
-          '👍 Lik og godkjenn manus',
+          '👍 Lik og godkjenn (bestill senere)',
           async () => {
             await lagre('godkjent')();
             if (manus[key]?.status === 'godkjent') await stem(key, 'like').catch(() => (melding.textContent = 'Kunne ikke lagre 👍.'));
           },
-          '',
         ),
         knapp('Lagre endringer', lagre('utkast')),
       );
-    else rad.append(knapp('Godkjenn manus', lagre('godkjent'), ''), knapp('Lagre endringer', lagre('utkast')));
+    else rad.append(knapp('Godkjenn (bestill senere)', lagre('godkjent')), knapp('Lagre endringer', lagre('utkast')));
     boks.append(rad, melding);
     return boks;
   }
-  // Godkjent manus → ny videoidé + manus + kilder i Supabase, og arbeidsrommet åpnes.
+  // Godkjent manus → ny videoidé + manus + kilder i Supabase. Gir video-id og manus-id.
+  async function lagVideoRad(s, ide) {
+    const key = nokkel(ide),
+      m = manus[key];
+    const tittel = navnIde(ide);
+    let id = m.video_id;
+    if (id) {
+      const [sc] = await req('/rest/v1/scripts?video_id=eq.' + id + '&order=version.desc&limit=1&select=id').then((r) => r.json());
+      return { id, scriptId: sc?.id, tittel };
+    }
+    const [rad] = await req('/rest/v1/video_ideas', {
+      method: 'POST',
+      headers: { Prefer: 'return=representation' },
+      body: JSON.stringify({
+        title: tittel,
+        topic: tema[s.id] || 'Fakta',
+        hook: ide.hook,
+        ending: (s.slutt.match(/«[^»]+»/) || [s.slutt])[0],
+        publish_title: m.publish_title || null,
+        publish_body: m.publish_body || null,
+        publish_playlist: s.navn,
+        publish_alternativer: m.publish_alternativer || null,
+      }),
+    }).then((r) => r.json());
+    id = rad.id;
+    const [sc] = await req('/rest/v1/scripts', {
+      method: 'POST',
+      headers: { Prefer: 'return=representation' },
+      body: JSON.stringify({
+        video_id: id,
+        version: 1,
+        narration: m.narration,
+        duration_seconds: Math.min(180, Math.max(1, sekunder(m.narration))),
+      }),
+    }).then((r) => r.json());
+    if (m.sources?.length)
+      await req('/rest/v1/sources', {
+        method: 'POST',
+        headers: { Prefer: 'return=minimal' },
+        body: JSON.stringify(
+          m.sources.map((k) => ({
+            video_id: id,
+            url: k.url,
+            notes: k.notes || '',
+          })),
+        ),
+      });
+    await req('/rest/v1/studio_manus?idea_key=eq.' + encodeURIComponent(key), {
+      method: 'PATCH',
+      headers: { Prefer: 'return=minimal' },
+      body: JSON.stringify({ video_id: id }),
+    });
+    manus[key] = { ...m, video_id: id };
+    videoer[id] = { id, title: tittel, publish_title: m.publish_title || null, publish_playlist: s.navn };
+    return { id, scriptId: sc.id, tittel };
+  }
+  // Åpner videosiden (lager videoraden først hvis manuset er godkjent).
   async function lagVideo(s, ide) {
     const key = nokkel(ide),
       m = manus[key];
     if (!m || m.status !== 'godkjent') return lesManus(key);
-    const tittel = renTittel(ide.hook);
-    let id = m.video_id;
-    if (!id) {
-      const [rad] = await req('/rest/v1/video_ideas', {
-        method: 'POST',
-        headers: { Prefer: 'return=representation' },
-        body: JSON.stringify({
-          title: tittel,
-          topic: tema[s.id] || 'Fakta',
-          hook: ide.hook,
-          ending: (s.slutt.match(/«[^»]+»/) || [s.slutt])[0],
-          publish_title: m.publish_title || null,
-          publish_body: m.publish_body || null,
-          publish_playlist: s.navn,
-          publish_alternativer: m.publish_alternativer || null,
-        }),
-      }).then((r) => r.json());
-      id = rad.id;
-      await req('/rest/v1/scripts', {
-        method: 'POST',
-        headers: { Prefer: 'return=minimal' },
-        body: JSON.stringify({
-          video_id: id,
-          version: 1,
-          narration: m.narration,
-          duration_seconds: sekunder(m.narration),
-        }),
-      });
-      if (m.sources?.length)
-        await req('/rest/v1/sources', {
-          method: 'POST',
-          headers: { Prefer: 'return=minimal' },
-          body: JSON.stringify(
-            m.sources.map((k) => ({
-              video_id: id,
-              url: k.url,
-              notes: k.notes || '',
-            })),
-          ),
-        });
-      await req('/rest/v1/studio_manus?idea_key=eq.' + encodeURIComponent(key), {
-        method: 'PATCH',
-        headers: { Prefer: 'return=minimal' },
-        body: JSON.stringify({ video_id: id }),
-      });
-      manus[key] = { ...m, video_id: id };
-    }
-    visSide('hjem');
-    history.replaceState(null, '', '#hjem');
+    const { id, tittel } = await lagVideoRad(s, ide);
     await window.studioOpenWork?.({ id, title: tittel });
   }
+  // Ett trykk fra lest manus til bestilt video (Ali 20.12: færre klikk):
+  // godkjenner manuset, liker idéen, lager videoraden og bestiller videoen hos Claude.
+  const anslag = (tekst) => Math.min(5000, Math.max(100, Math.ceil([...tekst].length / 50) * 50));
+  async function godkjennOgBestill(s, ide, tekst) {
+    const key = nokkel(ide);
+    const narration = (tekst ?? manus[key]?.narration ?? '').trim();
+    if (!narration) return alert('Manuset mangler.');
+    const l = lengde(narration, s.id);
+    if (l.sekunder > 180 || [...narration].length > 1600) return alert('Manuset er for langt (maks 180 sek og 1 600 tegn).');
+    if (manus[key]?.video_id) {
+      const st = status[manus[key].video_id]?.st;
+      if (st === 'lager') return alert('Videoen er allerede bestilt.');
+    }
+    if (
+      !confirm(
+        'Godkjenne manuset og bestille video av «' + navnIde(ide) + '»?\n\n' +
+          l.tekst + '\n\n' +
+          'Claude lager stemmen med Martin (ca. ' + anslag(narration).toLocaleString('nb-NO') + ' kreditter), sjekker uttalen, lager bildene og kontrollerer alt før du ser videoen. Tar vanligvis 2–5 timer.',
+      )
+    )
+      return;
+    if (!manus[key]?.video_id && (manus[key].status !== 'godkjent' || manus[key].narration !== narration)) await lagreManus(key, narration, 'godkjent');
+    if (stemmer[key] !== 'like') await stem(key, 'like');
+    const { id, scriptId, tittel } = await lagVideoRad(s, ide);
+    if (!scriptId) throw Error('Fant ikke manuset.');
+    const godkjent = await req('/rest/v1/approvals?script_id=eq.' + scriptId + '&decision=eq.approved&select=id&limit=1').then((r) => r.json());
+    if (!godkjent.length)
+      await req('/rest/v1/approvals', {
+        method: 'POST',
+        headers: { Prefer: 'return=minimal' },
+        body: JSON.stringify({ script_id: scriptId, reviewer_id: EIER, decision: 'approved' }),
+      });
+    const aktiv = await req('/rest/v1/studio_bestilling?script_id=eq.' + scriptId + '&status=in.(ko,arbeider)&select=id&limit=1').then((r) => r.json());
+    if (!aktiv.length) {
+      const [sc] = await req('/rest/v1/scripts?id=eq.' + scriptId + '&select=narration').then((r) => r.json());
+      await req('/rest/v1/studio_bestilling', {
+        method: 'POST',
+        headers: { Prefer: 'return=minimal' },
+        body: JSON.stringify({ script_id: scriptId, kreditter_ok: true, kreditt_anslag: anslag(sc?.narration || narration) }),
+      });
+    }
+    status[id] = { st: 'lager', tid: new Date().toISOString() };
+    tegnVideoer();
+    tegnIdeer();
+    tegnPlan();
+    await window.studioOpenWork?.({ id, title: tittel });
+  }
+  const bestillFeil = (e) => alert('Kunne ikke bestille: ' + (e?.message || 'prøv igjen.'));
 
   // ---------- Idéer med 👍/👎 ----------
   async function stem(key, vote) {
@@ -491,7 +692,7 @@ window.studioContent = (() => {
     const key = nokkel(ide);
     // Tittelen er klikkbar: viser manuset før du bestemmer deg.
     const h = tag('h4'),
-      tittel = knapp(renTittel(ide.hook), () => ((apen = apen === key ? null : key), tegnIdeer()), 'tittel');
+      tittel = knapp(navnIde(ide), () => ((apen = apen === key ? null : key), tegnIdeer()), 'tittel');
     tittel.setAttribute('aria-expanded', String(apen === key));
     h.append(tittel);
     a.append(h);
@@ -515,8 +716,8 @@ window.studioContent = (() => {
     } else {
       const ja = knapp('👍 Likte', () => stem(key, 'like').catch(feil), '');
       const nei = knapp('👎 Likte ikke', () => stem(key, 'dislike').catch(feil));
-      ja.setAttribute('aria-label', 'Likte: ' + renTittel(ide.hook));
-      nei.setAttribute('aria-label', 'Likte ikke: ' + renTittel(ide.hook));
+      ja.setAttribute('aria-label', 'Likte: ' + navnIde(ide));
+      nei.setAttribute('aria-label', 'Likte ikke: ' + navnIde(ide));
       rad.append(ja, nei);
     }
     a.append(rad);
@@ -684,7 +885,7 @@ window.studioContent = (() => {
       req('/rest/v1/video_ideas?select=id,title,publish_title,publish_playlist,utfall_av,utfall_side,created_at').then((r) => r.json()),
       req('/rest/v1/scripts?select=id,video_id').then((r) => r.json()),
       req('/rest/v1/studio_jobs?select=id,script_id,created_at&status=eq.done').then((r) => r.json()),
-      req('/rest/v1/studio_publish?select=job_id,status,publish_at,created_at&status=neq.failed&order=created_at.desc').then((r) => r.json()),
+      req('/rest/v1/studio_publish?select=job_id,status,publish_at,created_at,channels,results&status=neq.failed&order=created_at.desc').then((r) => r.json()),
       req('/rest/v1/studio_bestilling?select=script_id,status,melding,created_at&order=created_at.desc').then((r) => r.json()),
     ]);
     videoer = Object.fromEntries(vi.map((v) => [v.id, v]));
@@ -722,6 +923,51 @@ window.studioContent = (() => {
     publisert: ['Publisert ✓', 'status-ok'],
     feilet: ['Bestillingen feilet', 'status-vent'],
   };
+  // Lenker til hver kanal og tallene etterarbeidet henter (YouTube-visninger og A/B-stemmer).
+  // Buffer gir ikke tall for TikTok og Instagram: de leses i appene.
+  const profil = {
+    tiktok: 'https://www.tiktok.com/@tenk.deg',
+    instagram: 'https://www.instagram.com/tenk.deg/',
+  };
+  const kanalNavn = { youtube: 'YouTube', tiktok: 'TikTok', instagram: 'Instagram' };
+  function kanalInfo(p) {
+    const ute = p.publish_at && new Date(p.publish_at) <= new Date();
+    const ut = [];
+    if (!ute) return ut;
+    const rad = tag('p', null, 'kanaler');
+    for (const k of p.channels || []) {
+      const r = p.results?.[k];
+      if (!r?.ok) continue;
+      const lenke = /^https:\/\//.test(r.lenke || '') ? r.lenke : ute ? profil[k] : null;
+      if (!lenke) {
+        rad.append(tag('span', kanalNavn[k]));
+        continue;
+      }
+      const a = tag('a', kanalNavn[k] + ' ↗');
+      a.href = lenke;
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      if (!r.lenke) a.title = 'Åpner kontoen (lenken til selve videoen er ikke hentet ennå)';
+      rad.append(a);
+    }
+    if (rad.children.length) ut.push(rad);
+    const t = p.results?.tall;
+    if (t) {
+      const deler = [];
+      const n = (x) => Number(x || 0).toLocaleString('nb-NO');
+      if (t.youtube) deler.push('YouTube: ' + n(t.youtube.visninger) + ' visninger, ' + n(t.youtube.likes) + ' liker, ' + n(t.youtube.kommentarer) + ' kommentarer');
+      if (t.stemmer) deler.push('Stemmer: A ' + n(t.stemmer.A) + ' – B ' + n(t.stemmer.B) + ' (' + n(t.stemmer.personer) + ' personer)');
+      if (deler.length)
+        ut.push(
+          tag(
+            'small',
+            deler.join(' · ') + (t.hentet ? ' · hentet ' + dato(t.hentet) + ' kl. ' + klokke(t.hentet) : '') + '. TikTok- og Instagram-tall ser du i appene.',
+            'tall',
+          ),
+        );
+    }
+    return ut;
+  }
   function tegnVideoer() {
     const rader = Object.entries(status)
       .map(([id, s]) => ({ v: videoer[id], s }))
@@ -740,6 +986,7 @@ window.studioContent = (() => {
         const p = publisert[v.id];
         a.append(p && s.st !== 'lager' ? pubStatus(v.id) : tag('small', tekst + (s.melding && s.st !== 'gjennomgang' ? ': ' + s.melding : ''), cls));
         if (v.utfall_av) a.append(tag('small', ' · Utfall ' + (v.utfall_side || '') + ' av «' + navnPa(videoer[v.utfall_av]) + '»'));
+        if (p) a.append(...kanalInfo(p));
         if (s.st !== 'lager') {
           const rad = tag('div', null, 'stem');
           rad.append(knapp(s.st === 'gjennomgang' ? 'Se og godkjenn' : 'Åpne video', () => window.studioOpenWork?.({ id: v.id, title: v.title }), ''));
@@ -791,5 +1038,5 @@ window.studioContent = (() => {
       $('studioBrand').textContent = 'Kunne ikke laste merkevaredata.';
     }
   }
-  return { vis, kostnader, visSide, oversikt, renTittel };
+  return { vis, kostnader, visSide, oversikt, renTittel, lengde, tittelFor, undertittelFor };
 })();

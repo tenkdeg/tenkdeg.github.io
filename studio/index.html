@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="robots" content="noindex, nofollow" />
     <meta name="referrer" content="no-referrer" />
-    <meta name="panel-versjon" content="6bdbb34fbd" />
+    <meta name="panel-versjon" content="29e7864a4b" />
     <script id="versjonssjekk">
       // Nettleseren kan vise en lagret, gammel versjon av panelet. Siden spør derfor etter
       // nyeste versjonsnummer (versjon.txt, aldri fra lager). Ved åpning byttes siden med én
@@ -273,8 +273,8 @@
         line-height: 1.5;
       }
     </style>
-    <link rel="stylesheet" href="editor.css?v=e5899a0d8a" />
-    <link rel="stylesheet" href="design.css?v=e5899a0d8a" />
+    <link rel="stylesheet" href="editor.css?v=0b4ebae988" />
+    <link rel="stylesheet" href="design.css?v=0b4ebae988" />
   </head>
   <body>
     <main>
@@ -327,6 +327,7 @@
             <article>Publisert<strong id="published">—</strong></article>
           </section>
           <h2>De neste 7 dagene</h2>
+          <div id="planVarsel" role="status" hidden></div>
           <div id="planWeek"><p>Laster plan …</p></div>
           <p><a href="#planlegg" data-view="planlegg">Planlegg flere dager og velg idéer →</a></p>
         </div>
@@ -383,7 +384,7 @@
             <article>Totalt mot budsjett<strong id="budget">—</strong></article>
             <article>Martin-kreditter brukt<strong id="creditsUsed">—</strong></article>
           </section>
-          <p>Panelet ser ikke kontoutskriftene dine. Det vet bare det som står her: faste abonnementer du skriver inn, og kostnader motoren registrerer selv (eventuelle betalte bilder). Martin-kreditter hentes direkte fra ElevenLabs hver morgen og hver gang Claude lager en video, så tallet er det samme som på elevenlabs.io.</p>
+          <p>Panelet ser ikke kontoutskriftene dine. Det vet bare det som står her: faste abonnementer du skriver inn, og kostnader motoren registrerer selv (eventuelle betalte bilder). Martin-kreditter hentes direkte fra ElevenLabs hver time, så tallet er det samme som på elevenlabs.io.</p>
           <h3>Faste abonnementer</h3>
           <div id="costList"></div>
           <form id="costForm">
@@ -395,167 +396,48 @@
           <button id="refresh" class="secondary">Oppdater data</button>
         </div>
 
-        <div class="view" data-view="hjem">
-        <h2 id="workspace" hidden>Video</h2>
-        <p id="selectedVideo" hidden></p>
-        <div id="work" hidden>
-          <form id="sourceForm">
-            <h3>1. Sjekk fakta</h3>
-            <label
-              >Lenke til artikkel eller nettside<input
-                id="sourceUrl"
-                type="url"
-                maxlength="2048"
-                required /></label
-            ><label
-              >Hva bekrefter kilden?<textarea
-                id="sourceNotes"
-                maxlength="10000"
-              ></textarea></label
-            ><button>Lagre kilde</button>
-          </form>
-          <div id="sourceList"></div>
-          <details>
-            <summary>Bilder, lyd og andre filer (valgfritt)</summary>
-            <p>
-              Her kan du legge til materiale du allerede har. Du trenger ikke
-              gjøre dette for å skrive manus eller planlegge videoen.
-            </p>
-            <form id="assetForm">
-              <label
-                >Hva vil du legge til?<select id="assetKind">
-                  <option value="image">Illustrasjon</option>
-                  <option value="audio">Lyd</option>
-                  <option value="video">Video</option>
-                  <option value="graphic">Grafikk</option>
-                  <option value="character">Karakter</option>
-                </select></label
-              ><label
-                >Lenke til filen (for eksempel fra Google Drive)<input
-                  placeholder="Lim inn lenken her"
-                  id="assetRef"
-                  required
-                  maxlength="2048" /></label
-              ><label
-                >Har vi lov til å bruke filen?<input
-                  placeholder="F.eks. laget selv eller tillatelse fra eier"
-                  id="assetLicense"
-                  required
-                  maxlength="2000" /></label
-              ><label
-                ><input id="assetShared" type="checkbox" style="width: auto" />
-                Kan brukes i andre videoer også</label
-              ><button>Lagre filinformasjon</button>
-            </form>
-            <div id="assetList"></div>
-          </details>
-          <details>
-            <summary>Planlegg produksjon (valgfritt)</summary>
-            <form id="jobForm">
-              <label
-                >Hva skal gjøres?<select id="jobKind">
-                  <option value="voice">Fortellerstemme</option>
-                  <option value="animation">Animasjon</option>
-                  <option value="render">Rendering</option>
-                  <option value="review">Kvalitetskontroll</option>
-                </select></label
-              ><button>Lagre oppgave</button>
-            </form>
-            <p>
-              Oppgavene lagres som en huskeliste. Start selve videoen under «Lag
-              utkast».
-            </p>
-            <div id="jobList"></div>
-          </details>
-          <details>
-            <summary>Avanserte verktøy</summary>
-            <button id="exportPlan" type="button">Last ned videoplan</button
-            ><small>Teknisk fil til senere automatisk videoproduksjon.</small>
-          </details>
-          <form id="scriptForm">
-            <h3>2. Skriv manus</h3>
-            <label
-              >Hva skal fortellerstemmen si?<textarea
-                id="narration"
-                rows="12"
-                maxlength="1600"
-                required
-              ></textarea>
-            </label>
-            <p id="estimate"></p>
-            <button>Lagre manus</button>
-          </form>
-          <details>
-            <summary>Tidligere manus</summary>
-            <div id="scriptList"></div>
-          </details>
-          <p id="workMessage" role="status"></p>
-          <article id="editor">
-            <div>
-              <small>03 &nbsp; / &nbsp; VIDEO</small>
-              <h3>Bestill video</h3>
-              <p>
-                Velg manusversjonen, trykk «Godkjenn manus» og deretter
-                «Bestill video». Claude lager stemme, bilder og undertekster,
-                kontrollerer alt og legger videoen her.
-              </p>
-              <label>Manusversjon<select id="sceneScript"></select></label>
-              <button type="button" class="secondary" id="pilotFilm" hidden>
-                Åpne månepiloten
-              </button>
-              <p id="reviewRow" hidden>
-                <a id="reviewFilm" target="_blank" rel="noopener noreferrer"
-                  >Se ferdig film i Google Drive ↗</a
-                >
-              </p>
-              <details id="pilotScript" hidden>
-                <summary>Les pilotmanuset</summary>
-                <p id="pilotText"></p>
-              </details>
-              <p id="engineInfo"></p>
-              <button id="creativeBrief" type="button" class="secondary" hidden>
-                Kopier sceneoppdrag
-              </button>
-              <textarea
-                id="briefText"
-                readonly
-                rows="5"
-                hidden
-                aria-label="Sceneoppdrag"
-              ></textarea>
-              <button id="approveScript" type="button" disabled>
-                Godkjenn manus
-              </button>
-              <button id="makeMovie" disabled>Bestill video</button>
-              <progress id="progress" max="100" hidden></progress>
-              <p id="engineMessage" role="status" aria-live="polite"></p>
-              <button id="retryMovie" class="secondary" hidden>
-                Hent status på nytt
-              </button>
-              <div id="movieActions" hidden>
-                <a id="movieFile">Last ned MP4</a
-                ><a id="srtFile">Last ned undertekster</a>
-                <button id="driveButton" class="secondary" hidden>
-                  Lagre i Google Drive
-                </button>
-                <a
-                  id="driveLink"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  hidden
-                  >Åpne i Google Drive ↗</a
-                >
-                <small id="driveHint"></small>
+        <div class="view" data-view="video" hidden>
+          <p class="tilbake"><a href="#videoer" data-view="videoer">← Alle videoer</a></p>
+          <h2 id="workspace">Video</h2>
+          <p id="selectedVideo" class="undertittel"></p>
+          <div id="work" hidden>
+            <article id="editor">
+              <div>
+                <h3>Video</h3>
+                <label id="versjonValg" hidden>Manusversjon<select id="sceneScript"></select></label>
+                <p id="engineInfo"></p>
+                <div class="stem">
+                  <button id="approveScript" type="button" disabled>Godkjenn manus</button>
+                  <button id="makeMovie" disabled>Bestill video</button>
+                </div>
+                <progress id="progress" max="100" hidden></progress>
+                <p id="engineMessage" role="status" aria-live="polite"></p>
+                <button id="retryMovie" class="secondary" hidden>Hent status på nytt</button>
+                <div id="movieActions" hidden>
+                  <a id="movieFile">Last ned MP4</a><a id="srtFile">Last ned undertekster</a>
+                </div>
               </div>
-            </div>
-            <figure>
-              <div class="poster">
-                <span>TENK <b>DEG</b></span>
-              </div>
-              <video id="movie" playsinline controls hidden></video>
-              <figcaption id="movieLabel">Privat utkast · 9:16</figcaption>
-            </figure>
-          </article>
+              <figure>
+                <div class="poster"><span>Videoen vises her når den er klar</span></div>
+                <video id="movie" playsinline controls hidden></video>
+                <figcaption id="movieLabel">Privat utkast · 9:16</figcaption>
+              </figure>
+            </article>
+            <details id="manusDel">
+              <summary>Manus</summary>
+              <p id="manusLengde"></p>
+              <p id="manusTekst" class="manustekst" hidden></p>
+              <form id="scriptForm">
+                <label>Hva skal fortellerstemmen si?<textarea id="narration" rows="12" maxlength="1600" required></textarea></label>
+                <p id="estimate"></p>
+                <button>Lagre ny manusversjon</button>
+              </form>
+              <p id="workMessage" role="status"></p>
+            </details>
+            <details id="kildeDel">
+              <summary id="kildeTittel">Kilder</summary>
+              <ul id="sourceList"></ul>
+            </details>
           <form id="publishForm" hidden>
             <small>04 &nbsp; / &nbsp; PUBLISER</small>
             <h3>Godkjenn og publiser</h3>
@@ -637,45 +519,12 @@
             <label id="publishAtLabel"
               >Publiseres (norsk tid)<input type="datetime-local" id="publishAt"
             /></label>
+            <p id="publishVarsel" class="varsel" role="status" hidden></p>
             <button id="publishButton">Godkjenn og publiser</button>
             <p id="publishMessage" role="status" aria-live="polite"></p>
             <ul id="publishResults"></ul>
           </form>
-          <details>
-            <summary>Tilpass scenene selv</summary>
-            <button id="autoScenes">Lag sceneplan automatisk</button>
-            <p id="autoMessage" role="status"></p>
-            <p id="timeline"></p>
-            <form id="sceneForm" hidden>
-              <label
-                >Hva skal vises på skjermen?<textarea
-                  id="sceneDescription"
-                  required
-                  maxlength="10000"
-                ></textarea></label
-              ><label
-                >Varighet i sekunder<input
-                  id="sceneDuration"
-                  type="number"
-                  min="0.1"
-                  max="180"
-                  step="0.1"
-                  required /></label
-              ><label
-                >Hvordan skal kameraet bevege seg? (valgfritt)<input
-                  id="sceneCamera"
-                  maxlength="1000" /></label
-              ><label
-                >Hva skal bevege seg på skjermen? (valgfritt)<input
-                  id="sceneAnimation"
-                  maxlength="1000" /></label
-              ><button>Lagre scene</button
-              ><button type="button" id="sceneCancel">Ny scene / avbryt</button>
-            </form>
-            <div id="sceneList"></div>
-            <p id="sceneMessage" role="status"></p>
-          </details>
-        </div>
+          </div>
         </div>
       </div>
     </main>
@@ -815,58 +664,70 @@
         await load();
       };
 
-      let savedVersion = null,
-        selected = null,
+      // ---------- Videosiden ----------
+      // Én side per video: spiller og bestilling, manus (lesing; ny versjon bare før videoen
+      // finnes), kilder fra manuset og publisering.
+      let selected = null,
         workSeq = 0,
-        nextVersion = 1;
+        nextVersion = 1,
+        versions = [],
+        videoFerdig = false;
       function clearWork() {
         versions = [];
-        savedVersion = null;
         window.movieEditor?.clear();
-        el("autoMessage").textContent = "";
-        el("assetForm").reset();
-        el("jobForm").reset();
-        el("assetList").replaceChildren();
-        el("jobList").replaceChildren();
-        clearScenes();
         selected = null;
         workSeq++;
+        videoFerdig = false;
         el("work").hidden = true;
-        el("workspace").hidden = true;
-        el("selectedVideo").hidden = true;
         el("selectedVideo").textContent = "";
-        el("sourceForm").reset();
         el("scriptForm").reset();
         el("sourceList").replaceChildren();
-        el("scriptList").replaceChildren();
+        el("sceneScript").replaceChildren();
         el("workMessage").textContent = "";
         el("estimate").textContent = "";
+        el("manusLengde").textContent = "";
+        el("manusTekst").textContent = "";
       }
-      function line(parent, title, body) {
-        const a = document.createElement("article"),
-          h = document.createElement("h3"),
-          p = document.createElement("p");
-        h.textContent = title;
-        p.textContent = body;
-        p.style.whiteSpace = "pre-wrap";
-        a.append(h, p);
-        parent.append(a);
-      }
-      // Brukes av planen: åpner arbeidsrommet for en idé som er laget fra et godkjent manus.
+      // Lengden på manuset mot målet for serien (Ali vil se hvor lang videoen blir).
+      const lengde = (tekst) =>
+        window.studioContent?.lengde?.(tekst, selected) ?? { tekst: "" };
       window.studioOpenWork = async (row) => {
-        window.studioContent?.visSide?.("hjem");
-        history.replaceState(null, "", "#hjem");
-        await openWork(row);
+        const vent = openWork(row);
+        window.studioContent?.visSide?.("video");
+        history.replaceState(null, "", "#video");
+        await vent;
       };
       async function openWork(row) {
         clearWork();
         selected = row.id;
-        el("selectedVideo").textContent = window.studioContent?.renTittel?.(row.title) ?? row.title;
-        el("selectedVideo").hidden = false;
-        el("workspace").hidden = false;
+        el("workspace").textContent =
+          window.studioContent?.tittelFor?.(row.id) ||
+          window.studioContent?.renTittel?.(row.title) ||
+          row.title;
+        el("selectedVideo").textContent =
+          window.studioContent?.undertittelFor?.(row.id) ?? "";
         el("work").hidden = false;
-        el("workspace").scrollIntoView();
+        window.scrollTo(0, 0);
         await refreshWork(true);
+      }
+      // Kalles av videodelen: når videoen er laget, er manuset låst (endringer brukes ikke).
+      window.studioVideoFerdig = (ferdig) => {
+        videoFerdig = ferdig;
+        visManus();
+      };
+      function visManus() {
+        const v = versions.find((x) => x.id === el("sceneScript").value) || versions[0];
+        const tekst = v?.narration || "";
+        el("manusTekst").textContent = tekst;
+        el("manusTekst").hidden = !videoFerdig;
+        el("scriptForm").hidden = videoFerdig;
+        // Når manuset kan endres, står lengden under tekstfeltet i stedet.
+        el("manusLengde").textContent =
+          tekst && videoFerdig
+            ? lengde(tekst).tekst + " Videoen er laget eller bestilt fra denne teksten."
+            : "";
+        el("manusLengde").hidden = !videoFerdig;
+        el("manusDel").open = !videoFerdig;
       }
       async function refreshWork(fill = false) {
         const s = workSeq,
@@ -875,224 +736,97 @@
         try {
           const [sources, scripts] = await Promise.all([
             request(
-              "/rest/v1/sources?video_id=eq." +
-                id +
-                "&order=created_at.desc&limit=100",
+              "/rest/v1/sources?video_id=eq." + id + "&order=created_at.asc&limit=100",
             ).then((r) => r.json()),
             request(
-              "/rest/v1/scripts?video_id=eq." +
-                id +
-                "&order=version.desc&limit=20",
+              "/rest/v1/scripts?video_id=eq." + id + "&order=version.desc&limit=20",
             ).then((r) => r.json()),
           ]);
           if (s !== workSeq) return;
-          el("sourceList").replaceChildren();
-          el("scriptList").replaceChildren();
-          for (const x of sources) {
-            line(
-              el("sourceList"),
-              x.verified ? "Manuelt kontrollert" : "Ikke faktasjekket",
-              x.url + "\n" + (x.notes || ""),
-            );
-            const btn = document.createElement("button");
-            btn.textContent = x.verified
-              ? "Fjern kontrollmarkering"
-              : "Marker manuelt kontrollert";
-            btn.onclick = () => reviewSource(x);
-            el("sourceList").append(btn);
-          }
-          for (const x of scripts)
-            line(
-              el("scriptList"),
-              "Versjon " +
-                x.version +
-                " · " +
-                (x.duration_seconds || "—") +
-                " sek",
-              x.narration,
-            );
+          el("sourceList").replaceChildren(
+            ...sources.map((x) => {
+              const li = document.createElement("li"),
+                a = document.createElement("a");
+              a.href = /^https?:\/\//i.test(x.url) ? x.url : "#";
+              a.target = "_blank";
+              a.rel = "noopener noreferrer";
+              a.textContent = x.notes || x.url;
+              li.append(a);
+              return li;
+            }),
+          );
+          el("kildeTittel").textContent = "Kilder (" + sources.length + ")";
+          el("kildeDel").hidden = !sources.length;
           nextVersion = (scripts[0]?.version || 0) + 1;
-          setSceneScripts(scripts);
-          loadProduction();
+          setScripts(scripts);
           if (fill) {
             el("narration").value = scripts[0]?.narration || "";
             estimate();
           }
+          visManus();
         } catch {
           if (s === workSeq)
-            el("workMessage").textContent = "Kunne ikke hente arbeidsrom.";
+            el("workMessage").textContent = "Kunne ikke hente videoen.";
         }
       }
+      function setScripts(rows) {
+        versions = rows;
+        const old = el("sceneScript").value;
+        el("sceneScript").replaceChildren(
+          ...rows.map((x) => new Option("Versjon " + x.version, x.id)),
+        );
+        if (rows.some((x) => x.id === old)) el("sceneScript").value = old;
+        // Valget vises bare når det finnes flere versjoner.
+        el("versjonValg").hidden = rows.length < 2;
+        window.movieEditor?.refresh();
+      }
       function estimate() {
-        const t = el("narration").value.trim(),
-          n = t ? t.split(/\s+/).length : 0,
-          seconds = Math.ceil((n / 135) * 60);
-        el("estimate").textContent =
-          n +
-          " ord · ca. " +
-          seconds +
-          " sekunder (135 ord/min). Mål: 95–120 sek.";
-        return seconds;
+        const l = lengde(el("narration").value);
+        el("estimate").textContent = l.tekst;
+        return l.sekunder || 0;
       }
       el("narration").oninput = () => {
         estimate();
         window.movieEditor?.dirty();
       };
-      async function saveWork(e, table, body) {
+      el("scriptForm").onsubmit = async (e) => {
         e.preventDefault();
+        const n = el("narration").value.trim(),
+          d = estimate();
+        if (!n || d > 180 || [...n].length > 1600) {
+          el("workMessage").textContent =
+            "Manus må ha tekst og være maks 180 sekunder og 1 600 tegn.";
+          return;
+        }
         if (!selected || !token) return;
         const s = workSeq,
           button = e.target.querySelector("button");
         button.disabled = true;
         try {
-          const r = await request("/rest/v1/" + table, {
+          const rows = await request("/rest/v1/scripts", {
             method: "POST",
             headers: { Prefer: "return=representation" },
-            body: JSON.stringify({ ...body, video_id: selected }),
-          });
-          const rows = await r.json();
+            body: JSON.stringify({
+              video_id: selected,
+              version: nextVersion,
+              narration: n,
+              duration_seconds: Math.max(1, d),
+            }),
+          }).then((r) => r.json());
           if (s !== workSeq) return;
           if (rows.length !== 1) throw Error();
-          el("workMessage").textContent = "Lagret.";
-          if (table === "sources") e.target.reset();
-          else savedVersion = body.version;
+          el("workMessage").textContent = "Lagret som versjon " + rows[0].version + ".";
+          el("sceneScript").replaceChildren(new Option("", rows[0].id));
+          el("sceneScript").value = rows[0].id;
           await refreshWork();
         } catch {
           if (s === workSeq)
             el("workMessage").textContent =
-              "Lagring kunne ikke bekreftes. Åpne arbeidsrommet på nytt før nytt forsøk.";
+              "Lagring kunne ikke bekreftes. Åpne videoen på nytt før nytt forsøk.";
         } finally {
           button.disabled = false;
         }
-      }
-      el("sourceForm").onsubmit = (e) => {
-        const u = el("sourceUrl").value.trim();
-        if (!/^https?:\/\//i.test(u)) {
-          e.preventDefault();
-          el("workMessage").textContent = "Bruk en http- eller https-lenke.";
-          return;
-        }
-        saveWork(e, "sources", {
-          url: u,
-          notes: el("sourceNotes").value.trim(),
-        });
       };
-      el("scriptForm").onsubmit = (e) => {
-        const n = el("narration").value.trim(),
-          d = estimate();
-        if (!n || d > 180 || [...n].length > 1600) {
-          e.preventDefault();
-          el("workMessage").textContent =
-            "Manus må ha tekst og være maks 180 sekunder estimert.";
-          return;
-        }
-        saveWork(e, "scripts", {
-          version: nextVersion,
-          narration: n,
-          duration_seconds: d,
-        });
-      };
-
-      let sceneSeq = 0,
-        sceneEdit = null,
-        scenePosition = 1,
-        sceneReady = false;
-      function clearScenes() {
-        sceneSeq++;
-        sceneReady = false;
-        sceneEdit = null;
-        scenePosition = 1;
-        el("sceneScript").replaceChildren();
-        el("sceneForm").reset();
-        el("sceneForm").hidden = true;
-        el("sceneList").replaceChildren();
-        el("timeline").textContent = "";
-        el("sceneMessage").textContent = "";
-      }
-      let versions = [];
-      function setSceneScripts(rows) {
-        versions = rows;
-        const old =
-          rows.find((x) => x.version === savedVersion)?.id ||
-          el("sceneScript").value;
-        savedVersion = null;
-        el("sceneScript").replaceChildren();
-        for (const x of rows) {
-          const o = document.createElement("option");
-          o.value = x.id;
-          o.textContent = "Versjon " + x.version;
-          el("sceneScript").append(o);
-        }
-        if (rows.some((x) => x.id === old)) el("sceneScript").value = old;
-        loadScenes();
-      }
-      async function loadScenes() {
-        window.movieEditor?.refresh();
-        const s = ++sceneSeq,
-          id = el("sceneScript").value;
-        sceneReady = false;
-        sceneEdit = null;
-        el("sceneForm").reset();
-        el("sceneForm").hidden = true;
-        el("sceneList").replaceChildren();
-        el("timeline").textContent = "";
-        if (!id || !token) {
-          el("timeline").textContent = "Lagre et manus først.";
-          return;
-        }
-        try {
-          const rows = await request(
-            "/rest/v1/scenes?script_id=eq." +
-              encodeURIComponent(id) +
-              "&order=position.asc&limit=200",
-          ).then((r) => r.json());
-          if (s !== sceneSeq) return;
-          let time = 0;
-          for (const x of rows) {
-            const a = document.createElement("article"),
-              h = document.createElement("h3"),
-              p = document.createElement("p"),
-              btn = document.createElement("button");
-            h.textContent =
-              "Scene " +
-              x.position +
-              " · " +
-              time.toFixed(1) +
-              "–" +
-              (time + Number(x.duration_seconds)).toFixed(1) +
-              " sek";
-            time += Number(x.duration_seconds);
-            p.textContent =
-              x.description +
-              " | Kamera: " +
-              x.camera +
-              " | Animasjon: " +
-              x.animation;
-            btn.textContent = "Rediger scene";
-            btn.onclick = () => {
-              sceneEdit = x.id;
-              el("sceneDescription").value = x.description;
-              el("sceneDuration").value = x.duration_seconds;
-              el("sceneCamera").value = x.camera;
-              el("sceneAnimation").value = x.animation;
-              el("sceneForm").scrollIntoView();
-            };
-            a.append(h, p, btn);
-            el("sceneList").append(a);
-          }
-          scenePosition = (rows.at(-1)?.position || 0) + 1;
-          el("timeline").textContent =
-            rows.length +
-            " scener · " +
-            time.toFixed(1) +
-            " sek totalt. Mål: 60–90 sek.";
-          sceneReady = true;
-          el("sceneForm").hidden = false;
-        } catch {
-          if (s === sceneSeq)
-            el("sceneMessage").textContent = "Kunne ikke hente storyboard.";
-        }
-      }
       el("sceneScript").onchange = () => {
         if (
           window.movieEditor?.isDirty() &&
@@ -1106,52 +840,8 @@
           el("narration").value = version.narration;
           estimate();
         }
-        loadScenes();
-      };
-      el("sceneCancel").onclick = () => {
-        sceneEdit = null;
-        el("sceneForm").reset();
-      };
-      el("sceneForm").onsubmit = async (e) => {
-        e.preventDefault();
-        if (!sceneReady || !token) return;
-        const s = sceneSeq,
-          button = e.target.querySelector("button"),
-          id = el("sceneScript").value,
-          editing = sceneEdit;
-        button.disabled = true;
-        try {
-          const body = {
-            description: el("sceneDescription").value.trim(),
-            duration_seconds: Number(el("sceneDuration").value),
-            camera: el("sceneCamera").value.trim(),
-            animation: el("sceneAnimation").value.trim(),
-          };
-          if (!body.description) throw Error();
-          if (!editing) {
-            body.script_id = id;
-            body.position = scenePosition;
-          }
-          const rows = await request(
-            "/rest/v1/scenes" +
-              (editing ? "?id=eq." + encodeURIComponent(editing) : ""),
-            {
-              method: editing ? "PATCH" : "POST",
-              headers: { Prefer: "return=representation" },
-              body: JSON.stringify(body),
-            },
-          ).then((r) => r.json());
-          if (s !== sceneSeq) return;
-          if (rows.length !== 1) throw Error();
-          el("sceneMessage").textContent = "Scene lagret.";
-          await loadScenes();
-        } catch {
-          if (s === sceneSeq)
-            el("sceneMessage").textContent =
-              "Lagring kunne ikke bekreftes. Velg manusversjon på nytt.";
-        } finally {
-          button.disabled = false;
-        }
+        visManus();
+        window.movieEditor?.refresh();
       };
       async function restore() {
         let saved;
@@ -1202,229 +892,9 @@
         }
       }
 
-      async function reviewSource(x) {
-        if (!token || !selected) return;
-        if (
-          !x.verified &&
-          !confirm("Har du selv kontrollert kilden og påstanden?")
-        )
-          return;
-        const s = workSeq;
-        try {
-          const rows = await request(
-            "/rest/v1/sources?id=eq." + encodeURIComponent(x.id),
-            {
-              method: "PATCH",
-              headers: { Prefer: "return=representation" },
-              body: JSON.stringify({ verified: !x.verified }),
-            },
-          ).then((r) => r.json());
-          if (s !== workSeq) return;
-          if (rows.length !== 1) throw Error();
-          await refreshWork();
-        } catch {
-          if (s === workSeq)
-            el("workMessage").textContent =
-              "Kunne ikke lagre kontrollmarkering.";
-        }
-      }
-      async function productionData(id) {
-        return Promise.all([
-          request(
-            "/rest/v1/media_assets?or=(video_id.eq." +
-              id +
-              ",video_id.is.null)&order=created_at.desc&limit=100",
-          ).then((r) => r.json()),
-          request(
-            "/rest/v1/production_jobs?video_id=eq." +
-              id +
-              "&order=created_at.desc&limit=100",
-          ).then((r) => r.json()),
-        ]);
-      }
-      async function loadProduction() {
-        const s = workSeq,
-          id = selected;
-        if (!id || !token) return;
-        try {
-          const [assets, jobs] = await productionData(id);
-          if (s !== workSeq) return;
-          el("assetList").replaceChildren();
-          el("jobList").replaceChildren();
-          for (const x of assets)
-            line(
-              el("assetList"),
-              x.kind + (x.video_id ? "" : " · Gjenbruk"),
-              x.storage_ref + " | Rettigheter: " + x.license,
-            );
-          for (const x of jobs)
-            line(
-              el("jobList"),
-              x.kind,
-              x.status + " · " + x.estimated_nok + " kr estimert",
-            );
-        } catch {
-          if (s === workSeq)
-            el("workMessage").textContent = "Kunne ikke hente produksjonsdata.";
-        }
-      }
-      async function planSave(e, table, body) {
-        e.preventDefault();
-        if (!token || !selected) return;
-        const s = workSeq,
-          button = e.target.querySelector("button");
-        button.disabled = true;
-        try {
-          const rows = await request("/rest/v1/" + table, {
-            method: "POST",
-            headers: { Prefer: "return=representation" },
-            body: JSON.stringify(body),
-          }).then((r) => r.json());
-          if (s !== workSeq) return;
-          if (rows.length !== 1) throw Error();
-          e.target.reset();
-          el("workMessage").textContent = "Registrert.";
-          await loadProduction();
-        } catch {
-          if (s === workSeq)
-            el("workMessage").textContent = "Lagring kunne ikke bekreftes.";
-        } finally {
-          button.disabled = false;
-        }
-      }
-      el("assetForm").onsubmit = (e) =>
-        planSave(e, "media_assets", {
-          video_id: el("assetShared").checked ? null : selected,
-          kind: el("assetKind").value,
-          storage_ref: el("assetRef").value.trim(),
-          license: el("assetLicense").value.trim(),
-        });
-      el("jobForm").onsubmit = (e) =>
-        planSave(e, "production_jobs", {
-          video_id: selected,
-          kind: el("jobKind").value,
-        });
-      el("exportPlan").onclick = async () => {
-        const id = selected,
-          s = workSeq,
-          script = el("sceneScript").value;
-        if (!id || !script || !token) {
-          el("workMessage").textContent = "Velg en lagret manusversjon først.";
-          return;
-        }
-        try {
-          const [idea, scripts, scenes, sources, [assets, jobs]] =
-            await Promise.all([
-              request("/rest/v1/video_ideas?id=eq." + id).then((r) => r.json()),
-              request(
-                "/rest/v1/scripts?id=eq." + script + "&video_id=eq." + id,
-              ).then((r) => r.json()),
-              request(
-                "/rest/v1/scenes?script_id=eq." +
-                  script +
-                  "&order=position.asc&limit=200",
-              ).then((r) => r.json()),
-              request("/rest/v1/sources?video_id=eq." + id + "&limit=100").then(
-                (r) => r.json(),
-              ),
-              productionData(id),
-            ]);
-          if (s !== workSeq || el("sceneScript").value !== script) return;
-          if (scripts.length !== 1 || idea.length !== 1) throw Error();
-          const plan = {
-            schema: 1,
-            format: { width: 1080, height: 1920, target_seconds: [60, 90] },
-            idea: idea[0],
-            script: scripts[0],
-            scenes,
-            sources,
-            assets,
-            jobs,
-            approval: "not_approved",
-            execution: "disabled",
-          };
-          const u = URL.createObjectURL(
-              new Blob([JSON.stringify(plan, null, 2)], {
-                type: "application/json",
-              }),
-            ),
-            a = document.createElement("a");
-          a.href = u;
-          a.download = "tenk-deg-plan-" + id + ".json";
-          a.click();
-          setTimeout(() => URL.revokeObjectURL(u), 1000);
-        } catch {
-          if (s === workSeq)
-            el("workMessage").textContent = "Eksport mislyktes.";
-        }
-      };
-
-      function splitNarration(text) {
-        const words = text.trim().split(/\s+/).filter(Boolean);
-        if (!words.length) return [];
-        const count = Math.ceil(words.length / 18);
-        return Array.from({ length: count }, (_, i) =>
-          words
-            .slice(
-              Math.floor((i * words.length) / count),
-              Math.floor(((i + 1) * words.length) / count),
-            )
-            .join(" "),
-        );
-      }
-      async function getSelectedScript() {
-        const id = el("sceneScript").value;
-        if (!id || !selected) throw Error("Lagre og velg et manus først.");
-        const rows = await request(
-          "/rest/v1/scripts?id=eq." + id + "&video_id=eq." + selected,
-        ).then((r) => r.json());
-        if (rows.length !== 1) throw Error("Fant ikke manuset.");
-        return rows[0];
-      }
-      el("autoScenes").onclick = async () => {
-        const s = workSeq,
-          button = el("autoScenes");
-        button.disabled = true;
-        try {
-          const script = await getSelectedScript();
-          const existing = await request(
-            "/rest/v1/scenes?script_id=eq." + script.id + "&select=id&limit=1",
-          ).then((r) => r.json());
-          if (s !== workSeq || el("sceneScript").value !== script.id) return;
-          if (existing.length)
-            throw Error(
-              "Denne manusversjonen har allerede scener. Lagre en ny manusversjon for å lage en ny plan.",
-            );
-          const chunks = splitNarration(script.narration);
-          if (!chunks.length || chunks.length > 200)
-            throw Error("Manuset kan ikke deles inn.");
-          const rows = chunks.map((description, i) => ({
-            script_id: script.id,
-            position: i + 1,
-            description,
-            duration_seconds:
-              Math.round((description.split(/\s+/).length / 135) * 600) / 10,
-            camera: "Rolig innzooming",
-            animation: "Myk overgang og tekst",
-          }));
-          await request("/rest/v1/scenes", {
-            method: "POST",
-            body: JSON.stringify(rows),
-          });
-          if (s !== workSeq) return;
-          el("autoMessage").textContent =
-            rows.length +
-            " scener laget fra manuset. Visuelle beskrivelser må tilpasses før ferdig produksjon.";
-          await loadScenes();
-        } catch (e) {
-          if (s === workSeq) el("autoMessage").textContent = e.message;
-        } finally {
-          button.disabled = false;
-        }
-      };
     </script>
-    <script src="editor.js?v=e5899a0d8a"></script>
-    <script src="serier.js?v=e5899a0d8a"></script>
+    <script src="editor.js?v=0b4ebae988"></script>
+    <script src="serier.js?v=0b4ebae988"></script>
     <script>
       restore();
     </script>
