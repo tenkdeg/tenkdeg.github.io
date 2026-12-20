@@ -437,7 +437,9 @@ window.studioContent = (() => {
   }
 
   // ---------- Manus ----------
-  const ord = (t) => (t.trim() ? t.trim().split(/\s+/).length : 0);
+  // Lydtagger ([curious] o.l.) leses ikke opp: de telles ikke som ord eller talte tegn (Ali 20.12).
+  const talt = (t) => String(t || '').replace(/\[[^\]\n]*\]/g, ' ').replace(/\s+/g, ' ').trim();
+  const ord = (t) => (talt(t) ? talt(t).split(' ').length : 0);
   // Martin leser ca. 145 ord i minuttet (sollys: 91,6 s; Billett: 119 s med pauser).
   const sekunder = (t) => Math.ceil((ord(t) / 145) * 60);
   // Lengdemålet for serien (brand/serier.json), ellers fellesmålet.
@@ -451,7 +453,8 @@ window.studioContent = (() => {
     const t = String(tekst || '').trim();
     const sek = sekunder(t);
     const [min, maks] = maalFor(videoer[serieEllerVideo] ? serieForVideo(serieEllerVideo) : serieEllerVideo);
-    const tegn = [...t].length;
+    const tegn = [...talt(t)].length,
+      tagger = [...t].length - [...t.replace(/\[[^\]\n]*\]/g, '')].length;
     let vurdering = 'passer';
     if (sek < min) vurdering = 'kortere enn målet';
     if (sek > maks) vurdering = 'lengre enn målet';
@@ -460,7 +463,8 @@ window.studioContent = (() => {
       ok: vurdering === 'passer',
       tekst:
         'Videoen blir ca. ' + sek + ' sek (' + ord(t) + ' ord). Mål for serien: ' + min + '–' + maks + ' sek, ' + vurdering + '. ' +
-        tegn.toLocaleString('nb-NO') + ' av maks 1 600 tegn.',
+        tegn.toLocaleString('nb-NO') + ' av maks 1 600 talte tegn' +
+        (tagger ? ' (+ ' + tagger + ' tegn lydtagger)' : '') + '.',
     };
   }
   async function lagreManus(key, narration, status) {
@@ -487,7 +491,7 @@ window.studioContent = (() => {
     }
     const felt = tag('textarea');
     felt.value = m.narration;
-    felt.maxLength = 1600;
+    felt.maxLength = 2000; // 1 600 talte tegn + lydtagger
     felt.setAttribute('aria-label', 'Manus');
     const info = tag('small');
     const serieId = key.split(':')[0];
@@ -625,7 +629,8 @@ window.studioContent = (() => {
     const narration = (tekst ?? manus[key]?.narration ?? '').trim();
     if (!narration) return alert('Manuset mangler.');
     const l = lengde(narration, s.id);
-    if (l.sekunder > 180 || [...narration].length > 1600) return alert('Manuset er for langt (maks 180 sek og 1 600 tegn).');
+    if (l.sekunder > 180 || [...talt(narration)].length > 1600 || [...narration].length > 2000)
+      return alert('Manuset er for langt (maks 180 sek, 1 600 talte tegn og 2 000 tegn med lydtagger).');
     if (manus[key]?.video_id) {
       const st = status[manus[key].video_id]?.st;
       if (st === 'lager') return alert('Videoen er allerede bestilt.');
