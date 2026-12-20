@@ -434,9 +434,24 @@ window.movieEditor = (() => {
   }
   // Viser forslagene som knapper. Et klikk fyller feltet; Ali kan fortsatt skrive om teksten.
   function visValg(boksId, feltId, liste = []) {
-    const boks = el(boksId);
-    boks.replaceChildren();
+    const ytre = el(boksId);
+    ytre.replaceChildren();
     if (liste.length < 2) return;
+    // Forslagene ligger bak en knapp (Ali 20.12): «Se 6 forslag» åpner lista, et klikk velger.
+    const vis = document.createElement("button");
+    vis.type = "button";
+    vis.className = "vis-forslag";
+    vis.setAttribute("aria-expanded", "false");
+    vis.textContent = "Se " + liste.length + " forslag";
+    const boks = document.createElement("div");
+    boks.className = "forslagsliste";
+    boks.hidden = true;
+    vis.onclick = () => {
+      boks.hidden = !boks.hidden;
+      vis.setAttribute("aria-expanded", String(!boks.hidden));
+      vis.textContent = (boks.hidden ? "Se " : "Skjul ") + liste.length + " forslag";
+    };
+    ytre.append(vis, boks);
     const merk = () => {
       for (const b of boks.children) b.setAttribute("aria-pressed", String(b.dataset.tekst === el(feltId).value));
     };
@@ -649,17 +664,63 @@ window.movieEditor = (() => {
       if (figur) ctx.drawImage(figur, 520, 1100, 560, 560 * (1280 / 940));
     },
   ];
+  // Forsider Claude har laget for akkurat denne videoen med videomotoren (full kvalitet).
+  // Leveres som studio/forsider/<jobb-id>-1..3.png og vises først. Mangler de, vises bare malene.
+  let egneForJobb = { id: null, liste: Promise.resolve([]) };
+  function videoForsider(job) {
+    if (!job?.id) return Promise.resolve([]);
+    if (egneForJobb.id === job.id) return egneForJobb.liste;
+    const hent = async (n) => {
+      const signed = await request("/storage/v1/object/sign/" + bucket + "/forsider/" + job.id + "-" + n + ".png", {
+        method: "POST",
+        body: JSON.stringify({ expiresIn: 600 }),
+      }).then(json);
+      if (!signed?.signedURL) return null;
+      const svar = await fetch(url + "/storage/v1" + signed.signedURL);
+      if (!svar.ok) return null;
+      const bilde = await createImageBitmap(await svar.blob());
+      const c = document.createElement("canvas");
+      c.width = 1080;
+      c.height = 1920;
+      c.getContext("2d").drawImage(bilde, 0, 0, 1080, 1920);
+      return c;
+    };
+    egneForJobb = {
+      id: job.id,
+      liste: Promise.all([1, 2, 3].map((n) => hent(n).catch(() => null))).then((l) => l.filter(Boolean)),
+    };
+    return egneForJobb.liste;
+  }
   let tegnTimer;
   async function tegnDesign(g) {
     const boks = el("coverDesigns");
-    const [, figur] = await lastRessurser();
+    const [[, figur], egne] = await Promise.all([lastRessurser(), videoForsider(active)]);
     if (g !== generation) return;
     const tekst = el("coverText").value.trim() || el("publishTitle").value.trim().toUpperCase();
     const ab = /\bELLER\b/i.test(tekst) && /skriv a eller b/i.test(el("publishBody").value + " A eller B");
     const valgtNr = egenForside ? [...boks.children].findIndex((b) => b.querySelector("canvas") === egenForside) : -1;
     const velg = valgtNr >= 0 ? valgtNr : rammeValgt ? -1 : 0;
     boks.replaceChildren();
-    maler.forEach((mal, i) => {
+    egne.forEach((c, i) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "videoforside";
+      b.setAttribute("aria-label", "Videoens forside " + (i + 1));
+      b.append(c, document.createTextNode("Videoens forside " + (i + 1)));
+      b.onclick = () => {
+        egenForside = c;
+        forsideMs = null;
+        merkForside(b);
+      };
+      boks.append(b);
+      if (i === velg) {
+        egenForside = c;
+        forsideMs = null;
+        merkForside(b);
+      }
+    });
+    maler.forEach((mal, j) => {
+      const i = j + egne.length;
       const c = document.createElement("canvas");
       c.width = 1080;
       c.height = 1920;
@@ -667,8 +728,8 @@ window.movieEditor = (() => {
       mal(ctx, tekst, ab, figur);
       const b = document.createElement("button");
       b.type = "button";
-      b.setAttribute("aria-label", "Forside " + (i + 1));
-      b.append(c, document.createTextNode("Forside " + (i + 1)));
+      b.setAttribute("aria-label", "Mal " + (j + 1));
+      b.append(c, document.createTextNode("Mal " + (j + 1)));
       b.onclick = () => {
         egenForside = c;
         forsideMs = null;

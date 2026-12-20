@@ -233,7 +233,21 @@ body.inne main {
   gap: 6px;
   margin: 4px 0 8px;
 }
-#publishForm .forslag button {
+#publishForm .forslagsliste {
+  display: grid;
+  gap: 6px;
+}
+#publishForm .forslag .vis-forslag {
+  justify-self: start;
+  text-align: center;
+  font-weight: 700;
+  color: #08243b;
+  background: #ffbe00;
+  border: 0;
+  padding: 6px 14px;
+  border-radius: 999px;
+}
+#publishForm .forslagsliste button {
   text-align: left;
   white-space: pre-line;
   font-weight: 500;
@@ -244,7 +258,7 @@ body.inne main {
   max-height: 7.5em;
   overflow: hidden;
 }
-#publishForm .forslag button[aria-pressed="true"],
+#publishForm .forslagsliste button[aria-pressed="true"],
 #coverFrames button[aria-pressed="true"] {
   border-color: #ffbe00;
   box-shadow: 0 0 0 2px rgba(255, 190, 0, 0.35);
