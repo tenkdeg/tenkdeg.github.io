@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="robots" content="noindex, nofollow" />
     <meta name="referrer" content="no-referrer" />
-    <meta name="panel-versjon" content="cfbab1d3d1" />
+    <meta name="panel-versjon" content="3ede0a7720" />
     <script id="versjonssjekk">
       // Nettleseren kan vise en lagret, gammel versjon av panelet. Siden spør derfor etter
       // nyeste versjonsnummer (versjon.txt, aldri fra lager). Ved åpning byttes siden med én
@@ -273,10 +273,11 @@
         line-height: 1.5;
       }
     </style>
-    <link rel="stylesheet" href="editor.css?v=af7b7dd7d6" />
-    <link rel="stylesheet" href="design.css?v=af7b7dd7d6" />
+    <link rel="stylesheet" href="editor.css?v=357d1a53a5" />
+    <link rel="stylesheet" href="design.css?v=357d1a53a5" />
   </head>
   <body>
+    <div id="pullRefresh" class="pull-refresh" role="status" hidden>Dra ned for å oppdatere</div>
     <main>
       <header class="merke">
         <h1>TENK DEG</h1>
@@ -314,6 +315,7 @@
           <a href="#beslutninger" data-view="beslutninger">Beslutninger</a>
           <a href="#kostnader" data-view="kostnader">Kostnader</a>
           <img class="meny-figur" src="bilder/figur-staar.svg" alt="" aria-hidden="true" />
+          <button id="menuRefresh" class="secondary">↻ Oppdater</button>
           <button id="logout" class="secondary">Logg ut</button>
         </nav>
         <img class="bakgrunn-figur" src="bilder/figur-vinker.svg" alt="" aria-hidden="true" />
@@ -660,9 +662,78 @@
               "Logget ut lokalt. Serverutlogging kunne ikke bekreftes.";
           }
       };
-      el("refresh").onclick = async () => {
-        await load();
-      };
+      // Oppdater alt: tall, planer, idéer, videoer og den åpne videosiden (Ali 20.12).
+      let oppdaterer = false;
+      async function oppdaterAlt() {
+        if (oppdaterer || !token) return;
+        oppdaterer = true;
+        try {
+          await load();
+          await window.studioContent?.vis?.(request);
+          if (selected) {
+            await refreshWork();
+            window.movieEditor?.refresh();
+          }
+        } finally {
+          oppdaterer = false;
+        }
+      }
+      el("refresh").onclick = oppdaterAlt;
+      el("menuRefresh").onclick = oppdaterAlt;
+      // Dra ned øverst på siden for å oppdatere (mobil).
+      (() => {
+        const vis = el("pullRefresh"),
+          GRENSE = 70;
+        let start = null,
+          dratt = 0;
+        const nullstill = () => {
+          start = null;
+          dratt = 0;
+          vis.style.transform = "";
+          vis.classList.remove("klar");
+        };
+        addEventListener(
+          "touchstart",
+          (e) => {
+            if (!token || oppdaterer || scrollY > 0 || e.touches.length !== 1) return;
+            start = e.touches[0].clientY;
+          },
+          { passive: true },
+        );
+        addEventListener(
+          "touchmove",
+          (e) => {
+            if (start === null) return;
+            dratt = e.touches[0].clientY - start;
+            if (dratt <= 0 || scrollY > 0) return nullstill();
+            const y = Math.min(dratt, 120);
+            vis.hidden = false;
+            vis.style.transform = "translate(-50%, " + (y - 50) + "px)";
+            vis.classList.toggle("klar", dratt > GRENSE);
+            vis.textContent = dratt > GRENSE ? "Slipp for å oppdatere" : "Dra ned for å oppdatere";
+          },
+          { passive: true },
+        );
+        addEventListener("touchend", async () => {
+          if (start === null) return;
+          const ok = dratt > GRENSE;
+          nullstill();
+          if (!ok) return (vis.hidden = true);
+          vis.hidden = false;
+          vis.textContent = "Oppdaterer …";
+          vis.classList.add("pagar");
+          try {
+            await oppdaterAlt();
+          } finally {
+            vis.classList.remove("pagar");
+            vis.hidden = true;
+          }
+        });
+        addEventListener("touchcancel", () => {
+          nullstill();
+          vis.hidden = true;
+        });
+      })();
 
       // ---------- Videosiden ----------
       // Én side per video: spiller og bestilling, manus (lesing; ny versjon bare før videoen
@@ -893,8 +964,8 @@
       }
 
     </script>
-    <script src="editor.js?v=af7b7dd7d6"></script>
-    <script src="serier.js?v=af7b7dd7d6"></script>
+    <script src="editor.js?v=357d1a53a5"></script>
+    <script src="serier.js?v=357d1a53a5"></script>
     <script>
       restore();
     </script>
