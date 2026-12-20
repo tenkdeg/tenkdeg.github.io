@@ -2,10 +2,11 @@
 <html lang="nb">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#061b30" />
     <meta name="robots" content="noindex, nofollow" />
     <meta name="referrer" content="no-referrer" />
-    <meta name="panel-versjon" content="3ede0a7720" />
+    <meta name="panel-versjon" content="e3d94491a0" />
     <script id="versjonssjekk">
       // Nettleseren kan vise en lagret, gammel versjon av panelet. Siden spør derfor etter
       // nyeste versjonsnummer (versjon.txt, aldri fra lager). Ved åpning byttes siden med én
@@ -273,8 +274,8 @@
         line-height: 1.5;
       }
     </style>
-    <link rel="stylesheet" href="editor.css?v=357d1a53a5" />
-    <link rel="stylesheet" href="design.css?v=357d1a53a5" />
+    <link rel="stylesheet" href="editor.css?v=72f250ca70" />
+    <link rel="stylesheet" href="design.css?v=72f250ca70" />
   </head>
   <body>
     <div id="pullRefresh" class="pull-refresh" role="status" hidden>Dra ned for å oppdatere</div>
@@ -680,6 +681,22 @@
       }
       el("refresh").onclick = oppdaterAlt;
       el("menuRefresh").onclick = oppdaterAlt;
+      // Mobil: gjem menyraden når du blar nedover, vis den når du blar opp.
+      (() => {
+        const meny = el("menu");
+        let forrige = scrollY;
+        addEventListener(
+          "scroll",
+          () => {
+            const y = scrollY,
+              d = y - forrige;
+            if (Math.abs(d) < 6) return;
+            meny.classList.toggle("skjult", d > 0 && y > 80);
+            forrige = y;
+          },
+          { passive: true },
+        );
+      })();
       // Dra ned øverst på siden for å oppdatere (mobil).
       (() => {
         const vis = el("pullRefresh"),
@@ -964,8 +981,8 @@
       }
 
     </script>
-    <script src="editor.js?v=357d1a53a5"></script>
-    <script src="serier.js?v=357d1a53a5"></script>
+    <script src="editor.js?v=72f250ca70"></script>
+    <script src="serier.js?v=72f250ca70"></script>
     <script>
       restore();
     </script>
