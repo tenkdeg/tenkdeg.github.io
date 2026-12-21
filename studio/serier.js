@@ -467,12 +467,13 @@ window.studioContent = (() => {
         (tagger ? ' (+ ' + tagger + ' tegn lydtagger)' : '') + '.',
     };
   }
-  async function lagreManus(key, narration, status) {
+  async function lagreManus(key, narration, status, notes) {
     const r = await req('/rest/v1/studio_manus?idea_key=eq.' + encodeURIComponent(key), {
       method: 'PATCH',
       headers: { Prefer: 'return=representation' },
       body: JSON.stringify({
         narration,
+        creative_notes: notes,
         status,
         updated_at: new Date().toISOString(),
       }),
@@ -503,6 +504,16 @@ window.studioContent = (() => {
     felt.oninput = oppdater;
     oppdater();
     boks.append(felt, info);
+    const label = tag('label', 'Kreative ønsker til videoen (valgfritt)');
+    const notes = tag('textarea');
+    notes.value = m.creative_notes || '';
+    notes.maxLength = 2000;
+    notes.rows = 4;
+    notes.style.minHeight = '6em';
+    notes.placeholder = 'Vis hvor mye én milliard er med pengebunker, en teller og en kalender.';
+    notes.readOnly = !!m.video_id;
+    label.append(notes);
+    boks.append(label, tag('small', m.video_id ? 'Åpne videoen for å gi nye ønsker.' : 'Brukes til bilder og animasjon. Teller ikke som tale og vises ikke i undertekstene.'));
     if (m.sources?.length) {
       const ul = tag('ul');
       for (const k of m.sources) {
@@ -522,7 +533,7 @@ window.studioContent = (() => {
       const t = felt.value.trim();
       if (!t || sekunder(t) > 180) return (melding.textContent = 'Manuset må ha tekst og være under 180 sekunder.');
       try {
-        await lagreManus(key, t, status);
+        await lagreManus(key, t, status, notes.value.trim());
         melding.textContent = status === 'godkjent' ? 'Godkjent.' : 'Lagret.';
         tegnIdeer();
         tegnPlan();
@@ -540,7 +551,7 @@ window.studioContent = (() => {
       return boks;
     }
     // Ett trykk: godkjenn teksten slik den står i feltet og bestill videoen.
-    if (s) rad.append(knapp('✓ Godkjenn og bestill video', () => godkjennOgBestill(s, ide, felt.value).catch(bestillFeil), ''));
+    if (s) rad.append(knapp('✓ Godkjenn og bestill video', () => godkjennOgBestill(s, ide, felt.value, notes.value).catch(bestillFeil), ''));
     if (m.status === 'godkjent') rad.append(knapp('Angre godkjenning', lagre('utkast')));
     else if (stemmer[key] !== 'like')
       rad.append(
@@ -589,6 +600,7 @@ window.studioContent = (() => {
         video_id: id,
         version: 1,
         narration: m.narration,
+        creative_notes: m.creative_notes || null,
         duration_seconds: Math.min(180, Math.max(1, sekunder(m.narration))),
       }),
     }).then((r) => r.json());
@@ -624,8 +636,9 @@ window.studioContent = (() => {
   // Ett trykk fra lest manus til bestilt video (Ali 20.12: færre klikk):
   // godkjenner manuset, liker idéen, lager videoraden og bestiller videoen hos Claude.
   const anslag = (tekst) => Math.min(5000, Math.max(100, Math.ceil([...tekst].length / 50) * 50));
-  async function godkjennOgBestill(s, ide, tekst) {
+  async function godkjennOgBestill(s, ide, tekst, wishes) {
     const key = nokkel(ide);
+    const notes = (wishes ?? manus[key]?.creative_notes ?? '').trim();
     const narration = (tekst ?? manus[key]?.narration ?? '').trim();
     if (!narration) return alert('Manuset mangler.');
     const l = lengde(narration, s.id);
@@ -643,7 +656,8 @@ window.studioContent = (() => {
       )
     )
       return;
-    if (!manus[key]?.video_id && (manus[key].status !== 'godkjent' || manus[key].narration !== narration)) await lagreManus(key, narration, 'godkjent');
+    if (!manus[key]?.video_id && (manus[key].status !== 'godkjent' || manus[key].narration !== narration || (manus[key].creative_notes || '') !== notes))
+      await lagreManus(key, narration, 'godkjent', notes);
     if (stemmer[key] !== 'like') await stem(key, 'like');
     const { id, scriptId, tittel } = await lagVideoRad(s, ide);
     if (!scriptId) throw Error('Fant ikke manuset.');
@@ -660,7 +674,7 @@ window.studioContent = (() => {
       await req('/rest/v1/studio_bestilling', {
         method: 'POST',
         headers: { Prefer: 'return=minimal' },
-        body: JSON.stringify({ script_id: scriptId, kreditter_ok: true, kreditt_anslag: anslag(sc?.narration || narration) }),
+        body: JSON.stringify({ script_id: scriptId, creative_notes: notes, kreditter_ok: true, kreditt_anslag: anslag(sc?.narration || narration) }),
       });
     }
     status[id] = { st: 'lager', tid: new Date().toISOString() };
