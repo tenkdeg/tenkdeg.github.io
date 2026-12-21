@@ -452,7 +452,7 @@ window.studioContent = (() => {
     });
   }
   // Varsel på Hjem (Ali 20.12): dager uten video de neste 7 dagene, og fristen for å bestille.
-  // En video tar 2–5 timer, og Claude jobber kl. 07–23. Bestill senest dagen før kl. 18,
+  // En video tar 20–45 minutter, og Claude starter hver hele time kl. 09–03. Bestill senest dagen før kl. 18,
   // så videoen er klar til gjennomgang samme kveld.
   function tegnVarsel(um) {
     const boks = $('planVarsel');
@@ -474,7 +474,7 @@ window.studioContent = (() => {
           'p',
           frist > new Date()
             ? 'Neste frist: bestill videoen til ' + navn(forste) + ' senest ' + kort[frist.getDay()] + ' ' + frist.getDate() + '.' + (frist.getMonth() + 1) + '. kl. 18.'
-            : 'Videoen til ' + navn(forste) + ' bør bestilles nå. Den tar 2–5 timer.',
+            : 'Videoen til ' + navn(forste) + ' bør bestilles nå.',
         ),
       );
     }
@@ -729,7 +729,7 @@ window.studioContent = (() => {
       !confirm(
         'Godkjenne manuset og bestille video av «' + navnIde(ide) + '»?\n\n' +
           b.l.tekst + '\n\n' +
-          'Claude lager stemmen med Martin (ca. ' + anslag(b.narration).toLocaleString('nb-NO') + omLaging + 'videoen. Tar vanligvis 2–5 timer.',
+          'Claude lager stemmen med Martin (ca. ' + anslag(b.narration).toLocaleString('nb-NO') + omLaging + 'videoen. Claude starter hver hele time fra kl. 09 til 03 og lager én video om gangen. Den er vanligvis klar 20–45 minutter etter start.',
       )
     )
       return;
@@ -745,7 +745,7 @@ window.studioContent = (() => {
       !confirm(
         'Godkjenne begge manusene og bestille to videoer?\n\n' +
           b.map((x) => delNavn(x.ide) + ', ca. ' + x.l.sekunder + ' sek').join('\n') + '\n\n' +
-          'Claude lager stemmen med Martin (til sammen ca. ' + sum.toLocaleString('nb-NO') + omLaging + 'videoene. Spørsmålet lages først, så fasiten.',
+          'Claude lager stemmen med Martin (til sammen ca. ' + sum.toLocaleString('nb-NO') + omLaging + 'videoene. Spørsmålet lages først, så fasiten. Claude starter hver hele time fra kl. 09 til 03 og lager én video om gangen. Den er vanligvis klar 20–45 minutter etter start.',
       )
     )
       return;
