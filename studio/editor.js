@@ -95,7 +95,7 @@ window.movieEditor = (() => {
   function describe() {
     el("engineInfo").textContent =
       (window.studioContent?.lengde?.(info.manus).tekst || info.characters + " tegn.") +
-      " Claude lager stemme, bilder og undertekster og kontrollerer alt. Tar vanligvis 2–5 timer etter bestilling.";
+      " Claude lager stemme, bilder og undertekster og kontrollerer alt. Claude starter hver hele time fra kl. 09 til 03 og lager én video om gangen. Den er vanligvis klar 20–45 minutter etter start.";
   }
   async function refresh() {
     clear();
@@ -1045,7 +1045,7 @@ window.movieEditor = (() => {
     const b = info?.bestilling;
     if (!b) return;
     const aktiv = b.status === "ko" || b.status === "arbeider";
-    if (b.status === "ko") message("Bestilt " + klokke(b.created_at) + ". Claude starter innen en time. Du får se videoen her når den er klar.");
+    if (b.status === "ko") message("Bestilt " + klokke(b.created_at) + ". Claude starter ved neste hele time mellom kl. 09 og 03, og lager én video om gangen. Du får se videoen her når den er klar.");
     else if (b.status === "arbeider") message("Claude lager videoen nå" + (b.melding ? ": " + b.melding : "."));
     else if (b.status === "feilet") message("Bestillingen feilet: " + (b.melding || "ukjent feil") + " Du kan bestille på nytt.");
     else if (b.status === "klar") message("Videoen er klar. Last siden på nytt hvis den ikke vises.");
@@ -1065,7 +1065,7 @@ window.movieEditor = (() => {
         (active ? "Bestille en NY versjon av videoen? Den ferdige videoen beholdes.\n\n" : "Bestille video av dette manuset?\n\n") +
           "Claude lager stemmen med Martin (ca. " +
           k +
-          " kreditter), sjekker uttalen, lager bildene og kontrollerer alt før du ser det. Tar vanligvis 2–5 timer.",
+          " kreditter), sjekker uttalen, lager bildene og kontrollerer alt før du ser det. Claude starter hver hele time fra kl. 09 til 03 og lager én video om gangen. Den er vanligvis klar 20–45 minutter etter start.",
       )
     )
       return;
