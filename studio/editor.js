@@ -45,7 +45,8 @@ window.movieEditor = (() => {
     for (const id of ["titleChoices", "bodyChoices", "coverFrames", "coverDesigns"]) el(id).replaceChildren();
     el("coverText").value = "";
     delete el("coverText").dataset.egen;
-    el("publishVarsel").hidden = true;
+    el("publishVarsel").hidden = el("publishPar").hidden = true;
+    el("publishAt").value = "";
     forsideMs = null;
     egenForside = null;
     rammeValgt = false;
@@ -326,6 +327,7 @@ window.movieEditor = (() => {
           : "Planlagt"
         : "Godkjent";
     renderPublish(order);
+    visPar();
     if (order.status === "done" && ute(order))
       el("publishMessage").textContent =
         "Publisert " +
@@ -382,11 +384,12 @@ window.movieEditor = (() => {
       el("coverText").value = (f.title || "").toUpperCase().slice(0, 60);
       lagForsider(job, g);
     }
-    if (!el("publishAt").value) el("publishAt").value = forslagTid();
     await hentOpptatt(job.id).catch(() => {});
     if (g !== generation) return;
+    if (!el("publishAt").value) el("publishAt").value = forslagTid();
     tegnLedigeDager();
     sjekkDag();
+    visPar();
   }
   // Forslag til tittel, beskrivelse og spilleliste. Ali endrer fritt før han godkjenner.
   // Den daglige oppgaven skriver smarte forslag i video_ideas; ellers lages et enkelt utkast her.
@@ -613,6 +616,18 @@ window.movieEditor = (() => {
       ctx.fillText(bokstav, x, y + 6);
     }
   }
+  // «DEL 1» / «DEL 2» på forsiden når videoen er en del av «Hva hadde du valgt?».
+  function delMerke(ctx, del) {
+    ctx.fillStyle = "#FFBE00";
+    ctx.beginPath();
+    ctx.roundRect(410, 128, 260, 88, 44);
+    ctx.fill();
+    ctx.fillStyle = "#08243B";
+    ctx.font = "900 54px TDMont, system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("DEL " + del, 540, 175);
+  }
   function bakgrunn(ctx, cx, cy) {
     const r = ctx.createRadialGradient(cx, cy, 60, cx, cy, 1500);
     r.addColorStop(0, "#164668");
@@ -622,7 +637,7 @@ window.movieEditor = (() => {
   }
   const maler = [
     // 1: mørk flate med stor tekst øverst, scenen fra åpningen nederst (uten tekstene fra videoen)
-    (ctx, tekst, ab) => {
+    (ctx, tekst, ab, figur, del) => {
       bakgrunn(ctx, 540, 500);
       if (rammer[0]) ctx.drawImage(rammer[0], 0, 1000, 1080, 920, 0, 1000, 1080, 920);
       const t = ctx.createLinearGradient(0, 960, 0, 1250);
@@ -630,7 +645,7 @@ window.movieEditor = (() => {
       t.addColorStop(1, "rgba(9,34,52,0)");
       ctx.fillStyle = t;
       ctx.fillRect(0, 960, 1080, 290);
-      const slutt = skrivTekst(ctx, tekst, { y: 260, maksLinjer: 4, start: 140 });
+      const slutt = skrivTekst(ctx, tekst, { y: del ? 310 : 260, maksLinjer: 4, start: 140 });
       if (ab) abMerker(ctx, Math.min(slutt + 70, 900));
     },
     // 2: figuren stor på mørk bakgrunn, tekst over
@@ -704,6 +719,7 @@ window.movieEditor = (() => {
     const [[, figur], egne] = await Promise.all([lastRessurser(), videoForsider(active)]);
     if (g !== generation) return;
     const tekst = el("coverText").value.trim() || el("publishTitle").value.trim().toUpperCase();
+    const del = window.studioContent?.delFor?.(selected);
     const ab = /\bELLER\b/i.test(tekst) && /skriv a eller b/i.test(el("publishBody").value + " A eller B");
     const valgtNr = egenForside ? [...boks.children].findIndex((b) => b.querySelector("canvas") === egenForside) : -1;
     const velg = valgtNr >= 0 ? valgtNr : rammeValgt ? -1 : 0;
@@ -732,7 +748,8 @@ window.movieEditor = (() => {
       c.width = 1080;
       c.height = 1920;
       const ctx = c.getContext("2d");
-      mal(ctx, tekst, ab, figur);
+      mal(ctx, tekst, ab || !!del, figur, del);
+      if (del) delMerke(ctx, del);
       const b = document.createElement("button");
       b.type = "button";
       b.setAttribute("aria-label", "Mal " + (j + 1));
@@ -807,14 +824,70 @@ window.movieEditor = (() => {
     clearTimeout(tegnTimer);
     tegnTimer = setTimeout(() => tegnDesign(generation), 250);
   });
-  // Forslag: neste dag kl. 18 (Ali velger selv; feltet kan endres fritt).
+  // Verdien til datofeltet (lokal tid).
+  function feltTid(d) {
+    const p = (n) => String(n).padStart(2, "0");
+    return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + "T" + p(d.getHours()) + ":" + p(d.getMinutes());
+  }
+  // Forslag (Ali velger selv; feltet kan endres fritt): fasiten dagen etter spørsmålet på samme
+  // klokkeslett, ellers neste dag kl. 18.
   function forslagTid() {
+    const fasit = par()?.forslag;
+    if (fasit) return feltTid(fasit);
     const d = new Date();
     d.setDate(d.getDate() + 1);
     d.setHours(18, 0, 0, 0);
-    const p = (n) => String(n).padStart(2, "0");
-    return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + "T18:00";
+    return feltTid(d);
   }
+  // «Hva hadde du valgt?»: spørsmålet og fasiten hører sammen, men godkjennes hver for seg.
+  const par = () => window.studioContent?.parforslag?.(selected) || null;
+  const langTid = (t) =>
+    new Date(t).toLocaleString("nb-NO", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+  function parAdvarsel(tid) {
+    const x = par();
+    if (!x || x.del !== 2 || !tid || Number.isNaN(tid.getTime())) return "";
+    if (!x.annenTid) return "Spørsmålet er ikke planlagt ennå. Planlegg det først, så fasiten ikke kommer før spørsmålet.";
+    if (tid <= new Date(x.annenTid)) return "Fasiten kommer før spørsmålet, som er satt til " + langTid(x.annenTid) + ".";
+    return "";
+  }
+  function visPar() {
+    const boks = el("publishPar"),
+      x = par();
+    boks.hidden = !x;
+    boks.replaceChildren();
+    if (!x) return;
+    const naa = document.querySelector('[name="publishWhen"]:checked')?.value === "now";
+    const tid = publishing
+      ? publishing.share_now ? new Date(publishing.created_at || Date.now()) : new Date(publishing.publish_at)
+      : naa ? new Date() : new Date(el("publishAt").value);
+    const linje = document.createElement("span");
+    if (x.del === 2) {
+      linje.textContent =
+        "Del 2: Fasiten. " +
+        (publishing ? "" : parAdvarsel(tid) || "Spørsmålet er satt til " + langTid(x.annenTid) + ". Forslaget er dagen etter på samme klokkeslett.");
+    } else {
+      const neste = new Date(tid);
+      neste.setDate(neste.getDate() + 1);
+      linje.textContent =
+        "Del 1: Spørsmålet. " +
+        (x.annenTid
+          ? "Fasiten er satt til " + langTid(x.annenTid) + "."
+          : Number.isNaN(neste.getTime())
+            ? ""
+            : "Fasiten foreslås til " + langTid(neste) + ". Du godkjenner den for seg.");
+    }
+    boks.append(linje);
+    // Når spørsmålet er godkjent, er ett trykk nok for å gå videre til fasiten.
+    if (x.del === 1 && publishing && !x.annenTid && x.klar) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = "Planlegg fasiten nå";
+      b.onclick = () => window.studioOpenWork?.({ id: x.annen, title: x.navn });
+      boks.append(b);
+    }
+  }
+  el("publishAt").addEventListener("input", visPar);
+  for (const r of document.querySelectorAll('[name="publishWhen"]')) r.addEventListener("change", visPar);
   // «Velg ledig dag» (Ali 21.12): de neste 14 dagene fra planen. Ledige dager kan trykkes på,
   // dager som allerede har video vises, men er sperret. Klokkeslettet er 18 og kan endres under.
   function tegnLedigeDager() {
@@ -837,9 +910,12 @@ window.movieEditor = (() => {
         b.classList.toggle("opptatt", !ledig);
         b.setAttribute("aria-pressed", String(ledig && d.dag === valgt));
         b.onclick = () => {
-          el("publishAt").value = d.dag + "T18:00";
+          // Fasiten beholder klokkeslettet til spørsmålet; ellers kl. 18.
+          const fasit = par()?.forslag;
+          el("publishAt").value = d.dag + "T" + (fasit ? feltTid(fasit).slice(11) : "18:00");
           tegnLedigeDager();
           sjekkDag();
+          visPar();
         };
         return b;
       }),
@@ -876,11 +952,13 @@ window.movieEditor = (() => {
       return (el("publishMessage").textContent =
         "Velg et tidspunkt minst 5 minutter fram i tid.");
     if (!title) return (el("publishMessage").textContent = "Skriv en tittel.");
+    const advarsel = parAdvarsel(publishAt || new Date());
     if (!channels.length)
       return (el("publishMessage").textContent = "Velg minst én kanal.");
     if (
       !confirm(
-        (shareNow
+        (advarsel ? "OBS: " + advarsel + "\n\n" : "") +
+          (shareNow
           ? "Publisere NÅ"
           : "Publisere " +
             publishAt.toLocaleString("nb-NO", {
@@ -918,7 +996,7 @@ window.movieEditor = (() => {
         }),
       });
       // Planen viser videoen på den valgte dagen med en gang.
-      window.studioContent?.oversikt?.(request).catch(() => {});
+      window.studioContent?.oversikt?.(request).then(() => g === generation && visPar()).catch(() => {});
       if (g !== generation) return;
       await trackPublish(
         { ...order, ...(await engine("publish", order.id)) },

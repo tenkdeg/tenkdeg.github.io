@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#061b30" />
     <meta name="robots" content="noindex, nofollow" />
     <meta name="referrer" content="no-referrer" />
-    <meta name="panel-versjon" content="5fde570995" />
+    <meta name="panel-versjon" content="1818c07732" />
     <script id="versjonssjekk">
       // Nettleseren kan vise en lagret, gammel versjon av panelet. Siden spør derfor etter
       // nyeste versjonsnummer (versjon.txt, aldri fra lager). Ved åpning byttes siden med én
@@ -274,8 +274,8 @@
         line-height: 1.5;
       }
     </style>
-    <link rel="stylesheet" href="editor.css?v=e491f3230c" />
-    <link rel="stylesheet" href="design.css?v=e491f3230c" />
+    <link rel="stylesheet" href="editor.css?v=460d904a01" />
+    <link rel="stylesheet" href="design.css?v=460d904a01" />
   </head>
   <body>
     <div id="pullRefresh" class="pull-refresh" role="status" hidden>Dra ned for å oppdatere</div>
@@ -531,6 +531,7 @@
             <label id="publishAtLabel"
               >Publiseres (norsk tid)<input type="datetime-local" id="publishAt"
             /></label>
+            <p id="publishPar" class="varsel mild" role="status" hidden></p>
             <p id="publishVarsel" class="varsel" role="status" hidden></p>
             <button id="publishButton">Godkjenn og publiser</button>
             <p id="publishMessage" role="status" aria-live="polite"></p>
@@ -1034,8 +1035,8 @@
       }
 
     </script>
-    <script src="editor.js?v=e491f3230c"></script>
-    <script src="serier.js?v=e491f3230c"></script>
+    <script src="editor.js?v=460d904a01"></script>
+    <script src="serier.js?v=460d904a01"></script>
     <script>
       restore();
     </script>
