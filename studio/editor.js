@@ -70,6 +70,7 @@ window.movieEditor = (() => {
 
   // Spør Edge Function «studio-start» om å starte (eller avbryte) en jobb på GitHub.
   async function engine(action, id) {
+    await fornyOkt();
     const r = await fetch(url + "/functions/v1/studio-start", {
       method: "POST",
       headers: {
