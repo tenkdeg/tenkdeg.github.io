@@ -54,6 +54,7 @@ window.movieEditor = (() => {
     generation++;
     clearTimeout(timer);
     info = active = null;
+    el("creativeNotes").value = "";
     release();
     busy(false);
     el("retryMovie").hidden = true;
@@ -104,7 +105,7 @@ window.movieEditor = (() => {
     }
     try {
       const [[script], approvals, jobs] = await Promise.all([
-        rest("scripts?id=eq." + scriptId + "&select=id,narration,version"),
+        rest("scripts?id=eq." + scriptId + "&select=id,narration,version,creative_notes"),
         rest(
           "approvals?script_id=eq." +
             scriptId +
@@ -122,6 +123,7 @@ window.movieEditor = (() => {
       ).catch(() => []);
       if (g !== generation) return;
       if (!script) throw Error("Manuset finnes ikke.");
+      el("creativeNotes").value = bestillinger[0]?.creative_notes ?? script.creative_notes ?? "";
       info = {
         scriptId,
         manus: script.narration.trim(),
@@ -531,7 +533,7 @@ window.movieEditor = (() => {
 
   // ---------- Forsider laget for videoen (kode, 0 kr) ----------
   // Tre maler i merkevarefargene: figuren, stor tekst og bilder fra videoen. Den valgte lastes opp
-  // ved godkjenning og legges inn sist i videoen for TikTok/Instagram (se production/publish/forside.mjs).
+  // ved godkjenning og legges inn først i videoen for TikTok/Instagram (se production/publish/forside.mjs).
   const rammer = [];
   let fonterKlare, figurBilde;
   function lastRessurser() {
@@ -949,7 +951,7 @@ window.movieEditor = (() => {
       const [b] = await rest("studio_bestilling", {
         method: "POST",
         headers: { Prefer: "return=representation" },
-        body: JSON.stringify({ script_id: info.scriptId, kreditter_ok: true, kreditt_anslag: k }),
+        body: JSON.stringify({ script_id: info.scriptId, creative_notes: el("creativeNotes").value.trim(), kreditter_ok: true, kreditt_anslag: k }),
       });
       if (g !== generation) return;
       busy(false);

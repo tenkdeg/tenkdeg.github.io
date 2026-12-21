@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#061b30" />
     <meta name="robots" content="noindex, nofollow" />
     <meta name="referrer" content="no-referrer" />
-    <meta name="panel-versjon" content="e3d94491a0" />
+    <meta name="panel-versjon" content="3abd472918" />
     <script id="versjonssjekk">
       // Nettleseren kan vise en lagret, gammel versjon av panelet. Siden spør derfor etter
       // nyeste versjonsnummer (versjon.txt, aldri fra lager). Ved åpning byttes siden med én
@@ -274,8 +274,8 @@
         line-height: 1.5;
       }
     </style>
-    <link rel="stylesheet" href="editor.css?v=72f250ca70" />
-    <link rel="stylesheet" href="design.css?v=72f250ca70" />
+    <link rel="stylesheet" href="editor.css?v=638b74ecb2" />
+    <link rel="stylesheet" href="design.css?v=638b74ecb2" />
   </head>
   <body>
     <div id="pullRefresh" class="pull-refresh" role="status" hidden>Dra ned for å oppdatere</div>
@@ -435,6 +435,10 @@
                 <p id="estimate"></p>
                 <button>Lagre ny manusversjon</button>
               </form>
+              <label>Kreative ønsker til videoen (valgfritt)
+                <textarea id="creativeNotes" rows="4" maxlength="2000" placeholder="Hvordan vil du at scenene skal se ut?"></textarea>
+              </label>
+              <small>Følger neste manusversjon eller bestilling. Blir ikke lest opp eller tekstet.</small>
               <p id="workMessage" role="status"></p>
             </details>
             <details id="kildeDel">
@@ -898,6 +902,7 @@
               video_id: selected,
               version: nextVersion,
               narration: n,
+              creative_notes: el("creativeNotes").value.trim(),
               duration_seconds: Math.max(1, d),
             }),
           }).then((r) => r.json());
@@ -981,8 +986,8 @@
       }
 
     </script>
-    <script src="editor.js?v=72f250ca70"></script>
-    <script src="serier.js?v=72f250ca70"></script>
+    <script src="editor.js?v=638b74ecb2"></script>
+    <script src="serier.js?v=638b74ecb2"></script>
     <script>
       restore();
     </script>
