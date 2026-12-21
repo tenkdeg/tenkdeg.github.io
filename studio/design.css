@@ -521,3 +521,20 @@ html {
   width: 100%;
   max-width: 100%;
 }
+
+/* «Hva hadde du valgt?»: spørsmålet og fasiten under hverandre, hver med sitt manus. */
+.videodel {
+  margin: 18px 0;
+  padding: 4px 16px 14px;
+  border: 1px solid rgba(255, 190, 0, 0.3);
+  border-radius: 14px;
+}
+.videodel h5 {
+  margin: 14px 0 4px;
+  font-size: 17px;
+  color: #ffbe00;
+}
+#publishPar button {
+  display: block;
+  margin-top: 12px;
+}
