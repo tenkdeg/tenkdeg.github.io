@@ -271,11 +271,17 @@ window.studioContent = (() => {
     return a;
   }
 
+  // Raden i planen for en dag. Er idéens video lagt ut en annen dag, er dagen ledig igjen.
+  function planRad(dag) {
+    const r = plan[dag];
+    const p = r?.idea_key && publisert[manus[r.idea_key]?.video_id];
+    return p?.publish_at && middag(p.publish_at) !== dag ? null : r;
+  }
   function dagKort(d, full, utfallMap) {
     const dag = isoDag(d);
     let { id, utfall } = dagensSerie(d);
     // En valgt idé fra en annen serie overstyrer ukeplanen for akkurat denne dagen.
-    const p = plan[dag];
+    const p = planRad(dag);
     if (p?.idea_key && p.series && p.series !== id) [id, utfall] = [p.series, 0];
     const u = utfallMap[dag];
     if (u) [id, utfall] = [valgSerie(), 0];
@@ -286,7 +292,8 @@ window.studioContent = (() => {
     const a = tag('article', null, 'plandag');
     a.append(tag('small', kort[d.getDay()] + ' ' + d.getDate() + '.' + (d.getMonth() + 1) + '.'), tag('strong', ledig ? 'Ledig dag' : s ? s.navn : id));
     if (u) return utfallKort(a, u);
-    const valgt = plan[dag]?.idea_key ? ideFor(plan[dag].idea_key) : null;
+    // En video som er lagt på dagen vises foran en idé som ennå ikke er publisert eller planlagt.
+    const valgt = p?.idea_key && !(pubDag[dag] && !publisert[manus[p.idea_key]?.video_id]) ? ideFor(p.idea_key) : null;
     if (valgt) {
       const key = nokkel(valgt),
         m = manus[key],
@@ -361,14 +368,15 @@ window.studioContent = (() => {
   }
   // Videoer som er planlagt/publisert per dag (ikke A/B-utfall, de har egne dager).
   let pubDag = {};
+  const middag = (t) => isoDag(new Date(new Date(t).setHours(12, 0, 0, 0)));
   const serieFor = (v) => data.serier.find((s) => s.navn === v?.publish_playlist)?.navn || null;
   function tegnPlan() {
     pubDag = {};
-    const iPlan = new Set(Object.values(plan).map((r) => r.idea_key && manus[r.idea_key]?.video_id).filter(Boolean));
+    const iPlan = new Set(Object.keys(plan).map((dag) => manus[planRad(dag)?.idea_key]?.video_id).filter(Boolean));
     for (const [vid, p] of Object.entries(publisert)) {
       const v = videoer[vid];
       if (!v || v.utfall_av || !p.publish_at || iPlan.has(vid)) continue;
-      pubDag[isoDag(new Date(new Date(p.publish_at).setHours(12, 0, 0, 0)))] = v;
+      pubDag[middag(p.publish_at)] = v;
     }
     const um = utfallsdager();
     const merk = (d, kort) => {
@@ -396,12 +404,35 @@ window.studioContent = (() => {
       return kand.length ? 'klar' : 'mangler';
     }
     if (pubDag[dag]) return 'ok';
-    const key = plan[dag]?.idea_key;
+    const key = planRad(dag)?.idea_key;
     const vid = key && manus[key]?.video_id;
     if (vid && publisert[vid]) return 'ok';
     if (vid && status[vid]?.st === 'gjennomgang') return 'klar';
     if (vid && status[vid]?.st === 'lager') return 'bestilt';
     return 'mangler';
+  }
+  // Dagene til «Velg ledig dag» i publiseringsskjemaet: samme plan som i kalenderen.
+  // ledig = ingen video er lagt på dagen. tekst sier hva kalenderen viser der.
+  function dagsplan(antall, videoId) {
+    if (!data) return [];
+    const um = utfallsdager();
+    return dager(antall).map((d) => {
+      const dag = isoDag(d),
+        st = dagVideo(d, um),
+        u = um[dag],
+        key = planRad(dag)?.idea_key,
+        vid = key && manus[key]?.video_id;
+      let tekst = '',
+        ledig = st !== 'ok';
+      if (u) {
+        const eget = videoer[videoId]?.utfall_av && videoer[videoId].utfall_av === u.valg?.id;
+        tekst = st === 'ok' ? 'Har video' : eget ? 'Satt av til dette utfallet' : 'Satt av til utfall';
+        ledig = st !== 'ok' && !!eget;
+      } else if (st === 'ok') tekst = navnPa(pubDag[dag] || videoer[vid]);
+      else if (vid && vid === videoId) tekst = 'Planlagt for denne videoen';
+      else if (key) tekst = 'Idé: ' + navnIde(ideFor(key) || { hook: 'valgt' });
+      return { dag, navn: dato(d), ledig, tekst };
+    });
   }
   // Varsel på Hjem (Ali 20.12): dager uten video de neste 7 dagene, og fristen for å bestille.
   // En video tar 2–5 timer, og Claude jobber kl. 07–23. Bestill senest dagen før kl. 18,
@@ -1057,5 +1088,5 @@ window.studioContent = (() => {
       $('studioBrand').textContent = 'Kunne ikke laste merkevaredata.';
     }
   }
-  return { vis, kostnader, visSide, oversikt, renTittel, lengde, tittelFor, undertittelFor };
+  return { vis, kostnader, visSide, oversikt, dagsplan, renTittel, lengde, tittelFor, undertittelFor };
 })();

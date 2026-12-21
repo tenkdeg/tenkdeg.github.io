@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#061b30" />
     <meta name="robots" content="noindex, nofollow" />
     <meta name="referrer" content="no-referrer" />
-    <meta name="panel-versjon" content="44036f3df4" />
+    <meta name="panel-versjon" content="f6009579d7" />
     <script id="versjonssjekk">
       // Nettleseren kan vise en lagret, gammel versjon av panelet. Siden spør derfor etter
       // nyeste versjonsnummer (versjon.txt, aldri fra lager). Ved åpning byttes siden med én
@@ -274,8 +274,8 @@
         line-height: 1.5;
       }
     </style>
-    <link rel="stylesheet" href="editor.css?v=b61371d1e9" />
-    <link rel="stylesheet" href="design.css?v=b61371d1e9" />
+    <link rel="stylesheet" href="editor.css?v=55669cf8c0" />
+    <link rel="stylesheet" href="design.css?v=55669cf8c0" />
   </head>
   <body>
     <div id="pullRefresh" class="pull-refresh" role="status" hidden>Dra ned for å oppdatere</div>
@@ -519,10 +519,15 @@
                 Velg dato og klokkeslett</label
               >
               <label
+                ><input type="radio" name="publishWhen" value="ledig" />
+                Velg ledig dag</label
+              >
+              <label
                 ><input type="radio" name="publishWhen" value="now" />
                 Publiser nå</label
               >
             </div>
+            <div id="freeDays" role="group" aria-label="Ledige dager" hidden></div>
             <label id="publishAtLabel"
               >Publiseres (norsk tid)<input type="datetime-local" id="publishAt"
             /></label>
@@ -1029,8 +1034,8 @@
       }
 
     </script>
-    <script src="editor.js?v=b61371d1e9"></script>
-    <script src="serier.js?v=b61371d1e9"></script>
+    <script src="editor.js?v=55669cf8c0"></script>
+    <script src="serier.js?v=55669cf8c0"></script>
     <script>
       restore();
     </script>
