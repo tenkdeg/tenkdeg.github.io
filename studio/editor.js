@@ -240,7 +240,7 @@ window.movieEditor = (() => {
     ])
       el(id).disabled = locked;
     for (const b of [
-      ...document.querySelectorAll("#publishForm .forslag button, #coverFrames button, #coverDesigns button, #coverText"),
+      ...document.querySelectorAll("#publishForm .forslag button, #coverFrames button, #coverDesigns button, #coverText, #freeDays button:not(.opptatt)"),
       ...kanalBokser(),
       ...document.querySelectorAll('[name="publishWhen"]'),
     ])
@@ -295,6 +295,7 @@ window.movieEditor = (() => {
       '[name="publishWhen"][value="' + (order.share_now ? "now" : "time") + '"]',
     ).checked = true;
     el("publishAtLabel").hidden = order.share_now;
+    el("freeDays").hidden = true;
     if (order.publish_at) {
       const d = new Date(order.publish_at),
         p = (n) => String(n).padStart(2, "0");
@@ -382,7 +383,9 @@ window.movieEditor = (() => {
     }
     if (!el("publishAt").value) el("publishAt").value = forslagTid();
     await hentOpptatt(job.id).catch(() => {});
-    if (g === generation) sjekkDag();
+    if (g !== generation) return;
+    tegnLedigeDager();
+    sjekkDag();
   }
   // Forslag til tittel, beskrivelse og spilleliste. Ali endrer fritt før han godkjenner.
   // Den daglige oppgaven skriver smarte forslag i video_ideas; ellers lages et enkelt utkast her.
@@ -811,11 +814,49 @@ window.movieEditor = (() => {
     const p = (n) => String(n).padStart(2, "0");
     return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + "T18:00";
   }
+  // «Velg ledig dag» (Ali 21.12): de neste 14 dagene fra planen. Ledige dager kan trykkes på,
+  // dager som allerede har video vises, men er sperret. Klokkeslettet er 18 og kan endres under.
+  function tegnLedigeDager() {
+    const brukt = new Set(opptatt.map((o) => dagStr(o.tid)));
+    const valgt = el("publishAt").value.slice(0, 10);
+    const liste = (window.studioContent?.dagsplan?.(14, selected) || []).filter(
+      (d) => new Date(d.dag + "T18:00") > new Date(Date.now() + 5 * 60e3),
+    );
+    el("freeDays").replaceChildren(
+      ...liste.map((d) => {
+        const ledig = d.ledig && !brukt.has(dagStr(new Date(d.dag + "T12:00")));
+        const b = document.createElement("button"),
+          navn = document.createElement("strong"),
+          tekst = document.createElement("small");
+        b.type = "button";
+        navn.textContent = d.navn;
+        tekst.textContent = ledig ? (d.tekst ? "Ledig · " + d.tekst : "Ledig") : d.tekst || "Har video";
+        b.append(navn, tekst);
+        b.disabled = !ledig;
+        b.classList.toggle("opptatt", !ledig);
+        b.setAttribute("aria-pressed", String(ledig && d.dag === valgt));
+        b.onclick = () => {
+          el("publishAt").value = d.dag + "T18:00";
+          tegnLedigeDager();
+          sjekkDag();
+        };
+        return b;
+      }),
+    );
+    if (!liste.length) el("freeDays").textContent = "Fant ikke planen. Velg dato og klokkeslett i stedet.";
+  }
   for (const r of document.querySelectorAll('[name="publishWhen"]'))
     r.addEventListener("change", () => {
-      el("publishAtLabel").hidden =
-        document.querySelector('[name="publishWhen"]:checked').value === "now";
+      const naar = document.querySelector('[name="publishWhen"]:checked').value;
+      el("publishAtLabel").hidden = naar === "now";
+      el("freeDays").hidden = naar !== "ledig";
+      if (naar !== "ledig") return;
+      tegnLedigeDager();
+      // Står datoen på en opptatt dag, velges første ledige dag med en gang.
+      if (!el("freeDays").querySelector('[aria-pressed="true"]'))
+        el("freeDays").querySelector("button:not(.opptatt)")?.click();
     });
+  el("publishAt").addEventListener("change", tegnLedigeDager);
   el("publishForm").onsubmit = async (e) => {
     e.preventDefault();
     const g = generation,
@@ -875,6 +916,8 @@ window.movieEditor = (() => {
           ...forside,
         }),
       });
+      // Planen viser videoen på den valgte dagen med en gang.
+      window.studioContent?.oversikt?.(request).catch(() => {});
       if (g !== generation) return;
       await trackPublish(
         { ...order, ...(await engine("publish", order.id)) },
