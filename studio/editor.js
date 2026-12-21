@@ -276,6 +276,7 @@ window.movieEditor = (() => {
           li.append(a);
         }
         if (r.spilleliste) li.append(" · " + r.spilleliste);
+        if (r.forsidebilde) li.append(" · " + r.forsidebilde);
       }
       return li;
     });
