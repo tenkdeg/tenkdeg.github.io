@@ -66,6 +66,12 @@ button {
   padding: 10px 16px;
   transition: filter 0.15s, background 0.15s, border-color 0.15s;
 }
+button.knapp-planlagt {
+  background: #41ccd8;
+}
+button.knapp-publisert {
+  background: #6fdc7f;
+}
 button.secondary,
 #logout,
 #cancelEdit {
