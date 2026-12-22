@@ -218,7 +218,7 @@ window.studioContent = (() => {
   };
   function manusStatus(key) {
     const m = manus[key];
-    if (!m) return tag('small', 'Manus: skrives ved neste påfyll kl. 07', 'status-vent');
+    if (!m) return tag('small', 'Manus: skrives etter kl. ' + klokke(koStart(1)), 'status-vent');
     const lang = ' · ca. ' + sekunder(m.narration) + ' sek';
     if (m.video_id) {
       const st = status[m.video_id]?.st;
@@ -567,7 +567,7 @@ window.studioContent = (() => {
       boks = tag('div', null, 'manus');
     boks.id = 'manus-' + key;
     if (!m) {
-      boks.append(tag('p', 'Manuset til denne idéen er ikke skrevet ennå. Det kommer ved neste påfyll kl. 07, eller si fra i chatten.', 'tom'));
+      boks.append(tag('p', 'Manuset til denne idéen er ikke skrevet ennå. Claude sjekker hver time og starter neste gang rundt kl. ' + klokke(koStart(1)) + '.', 'tom'));
       return boks;
     }
     const felt = tag('textarea');
@@ -1091,7 +1091,7 @@ window.studioContent = (() => {
   }
   // Bestilt, men ikke ferdig: venter i kø eller er under arbeid.
   const iArbeid = (vid) => ['ko', 'lager'].includes(status[vid]?.st);
-  // Claude starter én video hver hele time kl. 09–03 (noen minutter over). Nummer 1 i køen tar
+  // Claude starter én video (og skriver manus som mangler) hver hele time kl. 09–03 (noen minutter over). Nummer 1 i køen tar
   // neste start, nummer 2 den etter.
   function koStart(nr, naa = new Date()) {
     const d = new Date(naa);
