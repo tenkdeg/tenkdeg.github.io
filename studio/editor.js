@@ -971,7 +971,7 @@ window.movieEditor = (() => {
           title +
           "\nFil: kontrollsum " +
           job.mp4_sha256.slice(0, 12) +
-          "\n\nDette kan ikke angres fra panelet.",
+          "\n\nDette kan ikke angres fra Studio.",
       )
     )
       return;

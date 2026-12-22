@@ -123,7 +123,8 @@ window.studioContent = (() => {
   }
 
   // ---------- Meny ----------
-  function visSide(navn) {
+  let side = null; // siden som vises nå
+  function visSide(navn, y = 0) {
     if (!document.querySelector('.view[data-view="' + navn + '"]')) navn = 'hjem';
     // Videosiden viser én åpnet video. Uten en åpnet video (f.eks. etter innlasting) vises listen.
     if (navn === 'video' && $('work')?.hidden) navn = 'videoer';
@@ -131,16 +132,44 @@ window.studioContent = (() => {
     for (const a of document.querySelectorAll('#menu a'))
       if (a.dataset.view === (navn === 'video' ? 'videoer' : navn)) a.setAttribute('aria-current', 'page');
       else a.removeAttribute('aria-current');
-    window.scrollTo(0, 0);
+    side = navn;
+    visTilbake();
+    window.scrollTo(0, y);
   }
+  // Hver ny side får sin egen plass i historikken, så sveip fra venstre kant (og tilbakeknappen)
+  // går til forrige side, på samme sted du var. `video` er id-en når videosiden åpnes.
+  history.scrollRestoration = 'manual';
+  function gaTil(navn, video = null) {
+    const na = history.state || {};
+    if (navn === side && (na.video || null) === video) return visSide(navn);
+    history.replaceState({ ...na, y: window.scrollY }, '');
+    history.pushState({ video, fra: side }, '', '#' + navn);
+    visSide(navn);
+  }
+  // Lenken øverst på videosiden går dit du kom fra.
+  function visTilbake() {
+    const a = $('videoTilbake');
+    if (!a) return;
+    const fra = side === 'video' ? history.state?.fra : null;
+    const navn = fra && document.querySelector('#menu a[data-view="' + fra + '"]')?.textContent.trim();
+    a.textContent = '← ' + (fra === 'video' ? 'Forrige video' : fra && fra !== 'videoer' && navn ? 'Tilbake til ' + navn : 'Alle videoer');
+    a.dataset.tilbake = fra ? '1' : '';
+  }
+  window.addEventListener('popstate', async (e) => {
+    const { video = null, y = 0 } = e.state || {};
+    const navn = location.hash.slice(1) || 'hjem';
+    if (navn === 'video' && video && window.studioValgt?.() !== video) await window.studioOpenWork?.({ id: video, title: '' }, true);
+    else visSide(navn, y);
+  });
   document.addEventListener('click', (e) => {
     const a = e.target.closest('a[data-view]');
     if (!a) return;
     e.preventDefault();
-    history.replaceState(null, '', '#' + a.dataset.view);
-    visSide(a.dataset.view);
+    if (a.dataset.tilbake) history.back();
+    else gaTil(a.dataset.view);
   });
   visSide(location.hash.slice(1) || 'hjem');
+  history.replaceState({}, '', '#' + side);
 
   // ---------- Plan ----------
   const isoDag = (d) => d.toISOString().slice(0, 10);
@@ -206,8 +235,7 @@ window.studioContent = (() => {
   function lesManus(key) {
     apen = hoved(key);
     tegnIdeer();
-    visSide('planlegg');
-    history.replaceState(null, '', '#planlegg');
+    gaTil('planlegg');
     document.getElementById('manus-' + CSS.escape(key))?.scrollIntoView({ block: 'center' });
   }
   // ---------- Publisering og fasit ----------
@@ -347,8 +375,7 @@ window.studioContent = (() => {
     } else a.append(tag('p', 'Ingen idé valgt ennå.', 'tom'));
     if (!full && !valgt) {
       const b = knapp('Velg idé', () => {
-        visSide('planlegg');
-        history.replaceState(null, '', '#planlegg');
+        gaTil('planlegg');
       });
       a.append(b);
     }
@@ -1196,5 +1223,5 @@ window.studioContent = (() => {
       $('studioBrand').textContent = 'Kunne ikke laste merkevaredata.';
     }
   }
-  return { vis, kostnader, visSide, oversikt, dagsplan, parforslag, delFor, renTittel, lengde, tittelFor, undertittelFor };
+  return { vis, kostnader, visSide, gaTil, oversikt, dagsplan, parforslag, delFor, renTittel, lengde, tittelFor, undertittelFor };
 })();
