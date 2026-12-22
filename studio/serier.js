@@ -365,14 +365,14 @@ window.studioContent = (() => {
               lagrePlan(dag, id, null).catch(() => alert('Kunne ikke fjerne.'));
           }),
         );
-      a.append(rad);
+      a.append(rad, ...flereVideoer(dag, m?.video_id));
     } else if (pubDag[dag]) {
       // En video er planlagt eller publisert denne dagen uten at den står i planen: vis den likevel.
       const v = pubDag[dag],
         rad = tag('div', null, 'stem');
       a.querySelector('strong').textContent = serieFor(v) || a.querySelector('strong').textContent;
       rad.append(knapp('Åpne video', () => window.studioOpenWork?.({ id: v.id, title: v.title }), videoFarge(v.id)));
-      a.append(tag('p', navnPa(v)), pubStatus(v.id), rad);
+      a.append(tag('p', navnPa(v)), pubStatus(v.id), rad, ...flereVideoer(dag, v.id));
       return a;
     } else a.append(tag('p', 'Ingen idé valgt ennå.', 'tom'));
     if (!full && !valgt) {
@@ -419,17 +419,35 @@ window.studioContent = (() => {
     }
     return a;
   }
-  // Videoer som er planlagt/publisert per dag uten at de står i planen.
+  // Første video som er planlagt/publisert per dag uten at den står i planen.
   let pubDag = {};
+  // Alle videoer som er planlagt/publisert per dag, tidligste først. Flere samme dag er lov.
+  let alleDag = {};
+  // De andre videoene samme dag, under den kortet alt viser.
+  function flereVideoer(dag, vist) {
+    return (alleDag[dag] || [])
+      .filter((v) => v.id !== vist)
+      .map((v) => {
+        const boks = tag('div', null, 'dagvideo'),
+          rad = tag('div', null, 'stem');
+        rad.append(knapp('Åpne video', () => window.studioOpenWork?.({ id: v.id, title: v.title }), videoFarge(v.id)));
+        boks.append(tag('p', navnPa(v)), pubStatus(v.id) || '', rad);
+        return boks;
+      });
+  }
   const middag = (t) => isoDag(new Date(new Date(t).setHours(12, 0, 0, 0)));
   const serieFor = (v) => data.serier.find((s) => s.navn === v?.publish_playlist)?.navn || null;
   function tegnPlan() {
     pubDag = {};
+    alleDag = {};
     const iPlan = new Set(Object.keys(plan).map((dag) => manus[planRad(dag)?.idea_key]?.video_id).filter(Boolean));
-    for (const [vid, p] of Object.entries(publisert)) {
+    const rekke = Object.entries(publisert).sort((a, b) => new Date(a[1].publish_at || 0) - new Date(b[1].publish_at || 0));
+    for (const [vid, p] of rekke) {
       const v = videoer[vid];
-      if (!v || !p.publish_at || iPlan.has(vid)) continue;
-      pubDag[middag(p.publish_at)] = v;
+      if (!v || !p.publish_at) continue;
+      const dag = middag(p.publish_at);
+      (alleDag[dag] ||= []).push(v);
+      if (!iPlan.has(vid)) pubDag[dag] ||= v;
     }
     const um = fasitdager();
     const merk = (d, kort) => {
@@ -472,7 +490,8 @@ window.studioContent = (() => {
         vid = key && manus[key]?.video_id;
       let tekst = '',
         ledig = st !== 'ok';
-      if (st === 'ok') tekst = navnPa(pubDag[dag] || videoer[vid]);
+      const flere = (alleDag[dag]?.length || 0) - 1;
+      if (st === 'ok') tekst = navnPa(pubDag[dag] || videoer[vid]) + (flere > 0 ? ' og ' + flere + ' til' : '');
       else if (u) {
         // Dagen flytter seg med spørsmålet, så den er åpen for begge delene av samme idé.
         const eget = !!videoId && [u.del1, manus[nokkel(u.ide)]?.video_id].includes(videoId);
