@@ -287,6 +287,10 @@ body.inne main {
   color: inherit;
   font-size: 0.8em;
 }
+#coverFrames .hentbilder {
+  padding: 10px 14px;
+  font-size: 0.9em;
+}
 #coverFrames canvas {
   width: 72px;
   height: 128px;

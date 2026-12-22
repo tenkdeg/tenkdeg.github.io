@@ -186,22 +186,37 @@ window.movieEditor = (() => {
     }
     if (!videoURL) {
       busy(true);
-      const signed = await request(
-        "/storage/v1/object/sign/" + bucket + "/" + job.video_path,
-        {
+      // Studio viser en lett visningskopi (videoer/<jobb>-vis.mp4), så hver visning ikke bruker 45 MB av
+      // datakvoten i Supabase. Publisering bruker alltid originalen. Uten kopi vises originalen.
+      const signer = (sti) =>
+        request("/storage/v1/object/sign/" + bucket + "/" + sti, {
           method: "POST",
           body: JSON.stringify({ expiresIn: 3600 }),
-        },
-      ).then(json);
+        })
+          .then(json)
+          .then((s) => url + "/storage/v1" + s.signedURL);
+      const [kopi, kort] = await Promise.all([
+        signer(job.video_path.replace(/\.mp4$/, "-vis.mp4")).catch(() => null),
+        request("/storage/v1/object/authenticated/" + bucket + "/" + job.video_path.replace(/\.mp4$/, ".json"))
+          .then(json)
+          .catch(() => null),
+      ]);
+      // Originalen ligger i Google Disk. Eldre videoer kan fortsatt ha den i Supabase.
+      const iDisk = kopi && /^[\w-]{10,100}$/.test(kort?.disk || "") ? kort.disk : null;
+      const original = iDisk ? null : await signer(job.video_path);
       if (g !== generation) return;
-      videoURL = url + "/storage/v1" + signed.signedURL;
+      videoURL = kopi || original;
       const title = (job.title || "tenk-deg-utkast").replace(
         /[\\/:*?"<>|]/g,
         "",
       );
       el("movie").src = videoURL;
-      el("movieFile").href =
-        videoURL + "&download=" + encodeURIComponent(title + ".mp4");
+      el("movieFile").href = iDisk
+        ? "https://drive.google.com/file/d/" + iDisk + "/view"
+        : original + "&download=" + encodeURIComponent(title + ".mp4");
+      el("movieFile").textContent = iDisk ? "Åpne originalen i Google Disk" : "Last ned MP4";
+      el("movieFile").target = iDisk ? "_blank" : "";
+      el("movieFile").rel = "noopener";
       if (job.srt) {
         subtitleURL = URL.createObjectURL(
           new Blob([job.srt], { type: "application/x-subrip;charset=utf-8" }),
@@ -215,7 +230,8 @@ window.movieEditor = (() => {
         (job.mode === "martin" ? "Martin" : "Lydløs prøve") +
         " · " +
         Math.round(job.duration || 0) +
-        " sek";
+        " sek" +
+        (kopi ? " · lett visning, originalen publiseres" : "");
     }
     busy(false);
     // Videoen finnes: en ny bestilling lager en ny versjon (bruker nye kreditter).
@@ -481,11 +497,24 @@ window.movieEditor = (() => {
     merk();
   }
   // Forsidebilde: fire bilder fra videoen å velge mellom. Sendes til Buffer som thumbnailOffset.
-  async function lagForsider(job, g, valgt = null) {
+  async function lagForsider(job, g, valgt = null, hentBilder = false) {
     const boks = el("coverFrames");
     boks.replaceChildren();
     rammer.length = 0;
     if (!videoURL) return;
+    // Har videoen egen forside, hentes ikke bildene fra videoen før Ali ber om dem (sparer data).
+    if (valgt == null && !hentBilder && (await videoForsider(job)).length) {
+      if (g !== generation) return;
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "secondary hentbilder";
+      b.textContent = "Vis bilder fra videoen";
+      b.onclick = () => lagForsider(job, g, null, true);
+      boks.append(b);
+      await tegnDesign(g).catch(() => {});
+      return;
+    }
+    if (g !== generation) return;
     const v = document.createElement("video");
     v.muted = true;
     v.preload = "auto";
@@ -498,7 +527,7 @@ window.movieEditor = (() => {
     const varighet = v.duration || job.duration || 0;
     if (!varighet || g !== generation) return;
     const tider = varighet < 8 ? [0.1, 0.35, 0.6, 0.85].map((f) => f * varighet) : [1, 3, varighet * 0.3, varighet * 0.6];
-    forsideMs = valgt ?? Math.round(tider[0] * 1000);
+    if (!egenForside) forsideMs = valgt ?? Math.round(tider[0] * 1000);
     if (valgt != null && !tider.some((t) => Math.round(t * 1000) === valgt)) tider.unshift(valgt / 1000);
     for (const t of tider) {
       const ms = Math.round(t * 1000);
