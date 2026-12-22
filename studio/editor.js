@@ -187,7 +187,7 @@ window.movieEditor = (() => {
     if (!videoURL) {
       busy(true);
       // Studio viser en lett visningskopi (videoer/<jobb>-vis.mp4), så hver visning ikke bruker 45 MB av
-      // datakvoten i Supabase. Nedlasting og publisering bruker alltid originalen. Uten kopi vises originalen.
+      // datakvoten i Supabase. Publisering bruker alltid originalen. Uten kopi vises originalen.
       const signer = (sti) =>
         request("/storage/v1/object/sign/" + bucket + "/" + sti, {
           method: "POST",
@@ -195,10 +195,15 @@ window.movieEditor = (() => {
         })
           .then(json)
           .then((s) => url + "/storage/v1" + s.signedURL);
-      const [original, kopi] = await Promise.all([
-        signer(job.video_path),
+      const [kopi, kort] = await Promise.all([
         signer(job.video_path.replace(/\.mp4$/, "-vis.mp4")).catch(() => null),
+        request("/storage/v1/object/authenticated/" + bucket + "/" + job.video_path.replace(/\.mp4$/, ".json"))
+          .then(json)
+          .catch(() => null),
       ]);
+      // Originalen ligger i Google Disk. Eldre videoer kan fortsatt ha den i Supabase.
+      const iDisk = kopi && /^[\w-]{10,100}$/.test(kort?.disk || "") ? kort.disk : null;
+      const original = iDisk ? null : await signer(job.video_path);
       if (g !== generation) return;
       videoURL = kopi || original;
       const title = (job.title || "tenk-deg-utkast").replace(
@@ -206,8 +211,12 @@ window.movieEditor = (() => {
         "",
       );
       el("movie").src = videoURL;
-      el("movieFile").href =
-        original + "&download=" + encodeURIComponent(title + ".mp4");
+      el("movieFile").href = iDisk
+        ? "https://drive.google.com/file/d/" + iDisk + "/view"
+        : original + "&download=" + encodeURIComponent(title + ".mp4");
+      el("movieFile").textContent = iDisk ? "Åpne originalen i Google Disk" : "Last ned MP4";
+      el("movieFile").target = iDisk ? "_blank" : "";
+      el("movieFile").rel = "noopener";
       if (job.srt) {
         subtitleURL = URL.createObjectURL(
           new Blob([job.srt], { type: "application/x-subrip;charset=utf-8" }),
