@@ -360,6 +360,12 @@ body.inne main {
 .varsel p {
   margin: 4px 0;
 }
+.plandag .dagvideo {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid currentColor;
+  border-color: color-mix(in srgb, currentColor 25%, transparent);
+}
 .plandag.dag-mangler {
   border-color: rgba(255, 120, 90, 0.6);
   box-shadow: inset 0 3px 0 rgba(255, 120, 90, 0.8), var(--skygge);
