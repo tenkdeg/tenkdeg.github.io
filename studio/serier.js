@@ -831,8 +831,13 @@ window.studioContent = (() => {
       }),
     });
     stemmer[key] = vote;
+    // Listene over vokser når en idé likes. Siden flyttes like mye, så serien blir stående under fingeren.
+    const topp = () => serieBoks(ideer.find((i) => nokkel(i) === key)?.serie)?.getBoundingClientRect().top;
+    const forrige = topp();
     tegnIdeer();
     tegnPlan();
+    const etter = topp();
+    if (forrige != null && etter != null) window.scrollBy({ top: etter - forrige, behavior: 'instant' });
   }
   async function angre(key) {
     await req('/rest/v1/studio_idea_feedback?idea_key=eq.' + encodeURIComponent(key), { method: 'DELETE' });
@@ -888,7 +893,10 @@ window.studioContent = (() => {
     if (apen === key) a.append(manusDel(s, ide));
     return a;
   }
+  const serieBoks = (id) => [...$('seriesList').children].find((d) => d.dataset.serie === id);
   function tegnIdeer() {
+    // Seriene du har åpnet eller lukket, blir slik når listen tegnes på nytt.
+    const apne = Object.fromEntries([...$('seriesList').querySelectorAll('details[data-serie]')].map((d) => [d.dataset.serie, d.open]));
     const likte = ideer.filter((i) => stemmer[nokkel(i)] === 'like' && !ferdig(nokkel(i)));
     $('likedIdeas').replaceChildren(
       ...(likte.length ? likte.map((i) => ideKort(serie(i.serie), i, true)) : [tag('p', 'Ingen ennå. Trykk 👍 på idéer under.')]),
@@ -898,7 +906,8 @@ window.studioContent = (() => {
       const alle = ideer.filter((x) => x.serie === s.id).sort((x, y) => (y.created_at || '').localeCompare(x.created_at || ''));
       const urort = alle.filter((x) => !stemmer[nokkel(x)]);
       const d = tag('details');
-      if (!liste.length) d.open = true;
+      d.dataset.serie = s.id;
+      d.open = apne[s.id] ?? !liste.length;
       const andel = Math.round((data.fordeling[s.id] || 0) * 100);
       d.append(tag('summary', `${s.navn} · ${urort.length} nye idéer · ${andel} % av videoene`));
       for (const ide of urort.slice(0, VIS_PER_SERIE)) d.append(ideKort(s, ide, false));
