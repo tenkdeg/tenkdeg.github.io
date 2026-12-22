@@ -605,7 +605,9 @@ window.studioContent = (() => {
         li.append(lenke);
         ul.append(li);
       }
-      boks.append(tag('p', 'Kilder:'), ul);
+      const avvik = m.sources.filter((k) => k.avvik);
+      if (avvik.length) boks.append(tag('p', '⚠️ Sjekk dette i manuset: ' + avvik.map((k) => k.avvik).join(' '), 'status-vent'));
+      boks.append(tag('p', 'Kilder:'), ul, tag('small', 'Endrer du manuset, ser Claude etter nye kilder i neste timesjekk.'));
     }
     const melding = tag('small'),
       rad = tag('div', null, 'stem');
