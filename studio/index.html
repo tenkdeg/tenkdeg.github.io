@@ -6,9 +6,9 @@
     <meta name="theme-color" content="#061b30" />
     <meta name="robots" content="noindex, nofollow" />
     <meta name="referrer" content="no-referrer" />
-    <meta name="panel-versjon" content="986993a19f" />
+    <meta name="panel-versjon" content="006ae6817d" />
     <script id="versjonssjekk">
-      // Nettleseren kan vise en lagret, gammel versjon av panelet. Siden spør derfor etter
+      // Nettleseren kan vise en lagret, gammel versjon av Studio. Siden spør derfor etter
       // nyeste versjonsnummer (versjon.txt, aldri fra lager). Ved åpning byttes siden med én
       // gang. Står fanen åpen lenge, vises et tydelig banner i stedet, så ingen tekst du
       // skriver på, forsvinner.
@@ -21,7 +21,7 @@
           const b = document.createElement("button");
           b.id = "nyVersjon";
           b.type = "button";
-          b.textContent = "Det finnes en ny versjon av panelet. Trykk her for å oppdatere.";
+          b.textContent = "Det finnes en ny versjon av Studio. Trykk her for å oppdatere.";
           b.style.cssText =
             "position:fixed;top:0;left:0;right:0;z-index:9999;padding:14px;border:0;" +
             "background:#ffbe00;color:#08243b;font:700 16px system-ui;cursor:pointer";
@@ -274,8 +274,8 @@
         line-height: 1.5;
       }
     </style>
-    <link rel="stylesheet" href="editor.css?v=6086c43b49" />
-    <link rel="stylesheet" href="design.css?v=6086c43b49" />
+    <link rel="stylesheet" href="editor.css?v=e8ea2994e7" />
+    <link rel="stylesheet" href="design.css?v=e8ea2994e7" />
   </head>
   <body>
     <div id="pullRefresh" class="pull-refresh" role="status" hidden>Dra ned for å oppdatere</div>
@@ -387,7 +387,7 @@
             <article>Totalt mot budsjett<strong id="budget">—</strong></article>
             <article>Martin-kreditter brukt<strong id="creditsUsed">—</strong></article>
           </section>
-          <p>Panelet ser ikke kontoutskriftene dine. Det vet bare det som står her: faste abonnementer du skriver inn, og kostnader motoren registrerer selv (eventuelle betalte bilder). Martin-kreditter hentes direkte fra ElevenLabs hver time, så tallet er det samme som på elevenlabs.io.</p>
+          <p>Studio ser ikke kontoutskriftene dine. Det vet bare det som står her: faste abonnementer du skriver inn, og kostnader motoren registrerer selv (eventuelle betalte bilder). Martin-kreditter hentes direkte fra ElevenLabs hver time, så tallet er det samme som på elevenlabs.io.</p>
           <h3>Faste abonnementer</h3>
           <div id="costList"></div>
           <form id="costForm">
@@ -400,7 +400,7 @@
         </div>
 
         <div class="view" data-view="video" hidden>
-          <p class="tilbake"><a href="#videoer" data-view="videoer">← Alle videoer</a></p>
+          <p class="tilbake"><a id="videoTilbake" href="#videoer" data-view="videoer">← Alle videoer</a></p>
           <h2 id="workspace">Video</h2>
           <p id="selectedVideo" class="undertittel"></p>
           <div id="work" hidden>
@@ -832,10 +832,15 @@
       // Lengden på manuset mot målet for serien (Ali vil se hvor lang videoen blir).
       const lengde = (tekst) =>
         window.studioContent?.lengde?.(tekst, selected) ?? { tekst: "" };
-      window.studioOpenWork = async (row) => {
+      window.studioValgt = () => selected;
+      // fraHistorikk: siden åpnes igjen med tilbake/fram, og ligger alt i historikken.
+      window.studioOpenWork = async (row, fraHistorikk = false) => {
+        if (!token) return;
+        const y = window.scrollY;
         const vent = openWork(row);
-        window.studioContent?.visSide?.("video");
-        history.replaceState(null, "", "#video");
+        window.scrollTo(0, y); // gaTil husker stedet du kom fra
+        if (fraHistorikk) window.studioContent?.visSide?.("video");
+        else window.studioContent?.gaTil?.("video", row.id);
         await vent;
       };
       async function openWork(row) {
@@ -1035,8 +1040,8 @@
       }
 
     </script>
-    <script src="editor.js?v=6086c43b49"></script>
-    <script src="serier.js?v=6086c43b49"></script>
+    <script src="editor.js?v=e8ea2994e7"></script>
+    <script src="serier.js?v=e8ea2994e7"></script>
     <script>
       restore();
     </script>
