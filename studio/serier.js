@@ -232,6 +232,8 @@ window.studioContent = (() => {
   }
   // Teksten på knappen som åpner videosiden: bare en ferdig video heter «video».
   const apneTekst = (vid, ferdigTekst = 'Åpne video') => (iArbeid(vid) ? 'Se bestillingen' : ferdigTekst);
+  // Knappen har samme farge som statusen: gul = må gjøres noe med, turkis = planlagt, grønn = publisert.
+  const videoFarge = (vid) => ({ planlagt: 'knapp-planlagt', publisert: 'knapp-publisert' })[status[vid]?.st] || '';
   function lesManus(key) {
     apen = hoved(key);
     tegnIdeer();
@@ -254,7 +256,7 @@ window.studioContent = (() => {
     if (p.publish_at && new Date(p.publish_at) <= new Date() && p.status !== 'failed')
       return tag('small', 'Publisert ✓ ' + dato(p.publish_at) + ' kl. ' + klokke(p.publish_at), 'status-ok');
     if (p.status === 'done' || p.status === 'queued' || p.status === 'running')
-      return tag('small', 'Planlagt ' + (p.publish_at ? dato(p.publish_at) + ' kl. ' + klokke(p.publish_at) : 'nå'), 'status-vent');
+      return tag('small', 'Planlagt ' + (p.publish_at ? dato(p.publish_at) + ' kl. ' + klokke(p.publish_at) : 'nå'), 'status-planlagt');
     return null;
   }
   // Fasiten hører til dagen etter spørsmålet, på samme klokkeslett. Er den dagen passert, foreslås
@@ -307,7 +309,7 @@ window.studioContent = (() => {
       manusStatus(key),
       tag('p', 'Forslag: dagen etter spørsmålet, kl. ' + klokke(u.tid) + '. Du velger tidspunktet selv.', 'tom'),
     );
-    if (m?.video_id) rad.append(knapp(apneTekst(m.video_id), () => lagVideo(s, u.ide).catch(() => alert('Kunne ikke åpne videoen.')), ''));
+    if (m?.video_id) rad.append(knapp(apneTekst(m.video_id), () => lagVideo(s, u.ide).catch(() => alert('Kunne ikke åpne videoen.')), videoFarge(m.video_id)));
     else if (m) rad.append(knapp('Les manus', () => lesManus(key)), knapp('✓ Godkjenn og bestill', () => godkjennOgBestill(s, u.ide).catch(bestillFeil), ''));
     a.append(rad);
     return a;
@@ -350,7 +352,7 @@ window.studioContent = (() => {
         m = manus[key],
         rad = tag('div', null, 'stem');
       a.append(tag('p', navnIde(valgt)), (m?.video_id && pubStatus(m.video_id)) || manusStatus(key));
-      if (s && m?.video_id) rad.append(knapp(apneTekst(m.video_id), () => lagVideo(s, valgt).catch(() => alert('Kunne ikke åpne videoen.')), ''));
+      if (s && m?.video_id) rad.append(knapp(apneTekst(m.video_id), () => lagVideo(s, valgt).catch(() => alert('Kunne ikke åpne videoen.')), videoFarge(m.video_id)));
       else if (s && m) {
         rad.append(knapp('Les manus', () => lesManus(key)));
         rad.append(knapp('✓ Godkjenn og bestill', () => godkjennOgBestill(s, valgt).catch(bestillFeil), ''));
@@ -369,7 +371,7 @@ window.studioContent = (() => {
       const v = pubDag[dag],
         rad = tag('div', null, 'stem');
       a.querySelector('strong').textContent = serieFor(v) || a.querySelector('strong').textContent;
-      rad.append(knapp('Åpne video', () => window.studioOpenWork?.({ id: v.id, title: v.title }), ''));
+      rad.append(knapp('Åpne video', () => window.studioOpenWork?.({ id: v.id, title: v.title }), videoFarge(v.id)));
       a.append(tag('p', navnPa(v)), pubStatus(v.id), rad);
       return a;
     } else a.append(tag('p', 'Ingen idé valgt ennå.', 'tom'));
@@ -624,7 +626,7 @@ window.studioContent = (() => {
     if (m.video_id) {
       felt.readOnly = true;
       boks.append(tag('p', iArbeid(m.video_id) ? 'Videoen er bestilt fra dette manuset.' : 'Videoen er laget fra dette manuset.'));
-      if (s) rad.append(knapp(apneTekst(m.video_id), () => lagVideo(s, ide).catch(() => alert('Kunne ikke åpne videoen.')), ''));
+      if (s) rad.append(knapp(apneTekst(m.video_id), () => lagVideo(s, ide).catch(() => alert('Kunne ikke åpne videoen.')), videoFarge(m.video_id)));
       boks.append(rad);
       return boks;
     }
@@ -869,7 +871,7 @@ window.studioContent = (() => {
           if (manus[nokkel(d)]?.video_id)
             rad.append(knapp(iArbeid(manus[nokkel(d)].video_id) ? (d.fasit ? 'Se bestillingen av fasiten' : 'Se bestillingen av spørsmålet') : d.fasit ? 'Åpne fasiten' : 'Åpne spørsmålet', () => lagVideo(s, d).catch(() => alert('Kunne ikke åpne videoen.')), ''));
       } else if (m?.status === 'godkjent')
-        rad.append(knapp(m.video_id ? apneTekst(m.video_id) : 'Bestill video', () => lagVideo(s, ide).catch(() => alert('Kunne ikke lage videoen. Prøv igjen.')), ''));
+        rad.append(knapp(m.video_id ? apneTekst(m.video_id) : 'Bestill video', () => lagVideo(s, ide).catch(() => alert('Kunne ikke lage videoen. Prøv igjen.')), videoFarge(m.video_id)));
       if (m) rad.append(knapp(apen === key ? 'Skjul manus' : toDelt(ide) ? 'Les begge manusene' : 'Les manus', () => ((apen = apen === key ? null : key), tegnIdeer())));
       if (deler(ide).every((d) => !manus[nokkel(d)]?.video_id)) rad.append(knapp('Angre 👍', () => angre(key).catch(feil)));
       a.append(rad);
@@ -1101,7 +1103,7 @@ window.studioContent = (() => {
     ko: ['I kø', 'status-vent'],
     lager: ['Claude lager videoen nå', 'status-vent'],
     gjennomgang: ['Klar til gjennomgang', 'status-vent'],
-    planlagt: ['Planlagt', 'status-vent'],
+    planlagt: ['Planlagt', 'status-planlagt'],
     publisert: ['Publisert ✓', 'status-ok'],
     feilet: ['Bestillingen feilet', 'status-vent'],
   };
@@ -1175,7 +1177,7 @@ window.studioContent = (() => {
         if (iArbeid(v.id)) a.append(tag('p', 'Videoen dukker opp her når den er klar, vanligvis 20–45 minutter etter start.', 'tom'));
         else {
           const rad = tag('div', null, 'stem');
-          rad.append(knapp(s.st === 'gjennomgang' ? 'Se og godkjenn' : 'Åpne video', () => window.studioOpenWork?.({ id: v.id, title: v.title }), ''));
+          rad.append(knapp(s.st === 'gjennomgang' ? 'Se og godkjenn' : 'Åpne video', () => window.studioOpenWork?.({ id: v.id, title: v.title }), videoFarge(v.id)));
           a.append(rad);
         }
         return a;
