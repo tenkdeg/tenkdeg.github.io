@@ -829,11 +829,40 @@ window.movieEditor = (() => {
     const p = (n) => String(n).padStart(2, "0");
     return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + "T" + p(d.getHours()) + ":" + p(d.getMinutes());
   }
+  // Dagene framover, med både planen og videoene som alt er planlagt eller publisert.
+  function dagerFramover(antall) {
+    const brukt = new Set(opptatt.map((o) => dagStr(o.tid)));
+    return (window.studioContent?.dagsplan?.(antall, selected) || []).map((d) => ({
+      ...d,
+      ledig: d.ledig && !brukt.has(dagStr(new Date(d.dag + "T12:00"))),
+    }));
+  }
+  // Spørsmålet trenger to ledige dager på rad: fasiten kommer alltid dagen etter.
+  const trengerTo = () => {
+    const x = par();
+    return x?.del === 1 && !x.annenTid;
+  };
+  // Første dag fra i morgen som passer: helst dagen idéen er lagt på i planen, ellers første ledige.
+  function forsteLedige() {
+    const dager = dagerFramover(45);
+    const fri = (d) => !!d?.ledig && !d.ide;
+    const passer = dager.filter((d, i) => i > 0 && fri(d) && (!trengerTo() || fri(dager[i + 1])));
+    return (passer.find((d) => d.egen) || passer[0])?.dag || null;
+  }
+  // Hva som alt er lagt på dagen, eller null hvis den er ledig.
+  function opptattAv(tid) {
+    const alle = dagerFramover(45);
+    const d = alle.find((x) => dagStr(new Date(x.dag + "T12:00")) === dagStr(tid));
+    if (d) return d.ledig ? null : d.tekst || "en annen video";
+    return opptatt.some((o) => dagStr(o.tid) === dagStr(tid)) ? "en annen video" : null;
+  }
   // Forslag (Ali velger selv; feltet kan endres fritt): fasiten dagen etter spørsmålet på samme
-  // klokkeslett, ellers neste dag kl. 18.
+  // klokkeslett, ellers første ledige dag kl. 18 (for spørsmålet: to ledige dager på rad).
   function forslagTid() {
     const fasit = par()?.forslag;
     if (fasit) return feltTid(fasit);
+    const dag = forsteLedige();
+    if (dag) return dag + "T18:00";
     const d = new Date();
     d.setDate(d.getDate() + 1);
     d.setHours(18, 0, 0, 0);
@@ -850,6 +879,7 @@ window.movieEditor = (() => {
     if (tid <= new Date(x.annenTid)) return "Fasiten kommer før spørsmålet, som er satt til " + langTid(x.annenTid) + ".";
     return "";
   }
+  const dagNavn = (t) => new Date(t).toLocaleDateString("nb-NO", { weekday: "long", day: "numeric", month: "long" });
   function visPar() {
     const boks = el("publishPar"),
       x = par();
@@ -861,6 +891,7 @@ window.movieEditor = (() => {
       ? publishing.share_now ? new Date(publishing.created_at || Date.now()) : new Date(publishing.publish_at)
       : naa ? new Date() : new Date(el("publishAt").value);
     const linje = document.createElement("span");
+    let bytt = null;
     if (x.del === 2) {
       linje.textContent =
         "Del 2: Fasiten. " +
@@ -868,15 +899,41 @@ window.movieEditor = (() => {
     } else {
       const neste = new Date(tid);
       neste.setDate(neste.getDate() + 1);
+      const hinder = x.annenTid || Number.isNaN(neste.getTime()) ? null : opptattAv(neste);
+      const dag = hinder && !publishing ? forsteLedige() : null;
+      if (dag) {
+        bytt = document.createElement("button");
+        bytt.type = "button";
+        bytt.textContent = "Bruk " + dagNavn(dag + "T12:00");
+        bytt.onclick = () => {
+          const tidsvalg = document.querySelector('[name="publishWhen"]:checked');
+          if (tidsvalg.value === "now") {
+            const velg = document.querySelector('[name="publishWhen"][value="time"]');
+            velg.checked = true;
+            velg.dispatchEvent(new Event("change"));
+          }
+          el("publishAt").value = dag + "T" + (el("publishAt").value.slice(11) || "18:00");
+          tegnLedigeDager();
+          sjekkDag();
+          visPar();
+        };
+      }
+      const etter = new Date(dag + "T12:00");
+      etter.setDate(etter.getDate() + 1);
       linje.textContent =
         "Del 1: Spørsmålet. " +
+        (hinder
+          ? "Fasiten skal komme dagen etter, men " + dagNavn(neste) + " er opptatt (" + hinder + ")." +
+            (dag ? " Første to ledige dager på rad: " + dagNavn(dag + "T12:00") + " og " + dagNavn(etter) + "." : "")
+          : "") +
         (x.annenTid
           ? "Fasiten er satt til " + langTid(x.annenTid) + "."
-          : Number.isNaN(neste.getTime())
+          : hinder || Number.isNaN(neste.getTime())
             ? ""
             : "Fasiten foreslås til " + langTid(neste) + ". Du godkjenner den for seg.");
     }
     boks.append(linje);
+    if (bytt) boks.append(bytt);
     // Når spørsmålet er godkjent, er ett trykk nok for å gå videre til fasiten.
     if (x.del === 1 && publishing && !x.annenTid && x.klar) {
       const b = document.createElement("button");
@@ -891,20 +948,21 @@ window.movieEditor = (() => {
   // «Velg ledig dag» (Ali 21.12): de neste 14 dagene fra planen. Ledige dager kan trykkes på,
   // dager som allerede har video vises, men er sperret. Klokkeslettet er 18 og kan endres under.
   function tegnLedigeDager() {
-    const brukt = new Set(opptatt.map((o) => dagStr(o.tid)));
     const valgt = el("publishAt").value.slice(0, 10);
-    const liste = (window.studioContent?.dagsplan?.(14, selected) || []).filter(
-      (d) => new Date(d.dag + "T18:00") > new Date(Date.now() + 5 * 60e3),
-    );
+    const alle = dagerFramover(15);
+    const liste = alle
+      .map((d, i) => ({ ...d, etterOpptatt: trengerTo() && alle[i + 1] && !alle[i + 1].ledig }))
+      .slice(0, 14)
+      .filter((d) => new Date(d.dag + "T18:00") > new Date(Date.now() + 5 * 60e3));
     el("freeDays").replaceChildren(
       ...liste.map((d) => {
-        const ledig = d.ledig && !brukt.has(dagStr(new Date(d.dag + "T12:00")));
+        const ledig = d.ledig;
         const b = document.createElement("button"),
           navn = document.createElement("strong"),
           tekst = document.createElement("small");
         b.type = "button";
         navn.textContent = d.navn;
-        tekst.textContent = ledig ? (d.tekst ? "Ledig · " + d.tekst : "Ledig") : d.tekst || "Har video";
+        tekst.textContent = ledig ? ["Ledig", d.tekst, d.etterOpptatt && "dagen etter er opptatt"].filter(Boolean).join(" · ") : d.tekst || "Har video";
         b.append(navn, tekst);
         b.disabled = !ledig;
         b.classList.toggle("opptatt", !ledig);

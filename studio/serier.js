@@ -458,6 +458,7 @@ window.studioContent = (() => {
   }
   // Dagene til «Velg ledig dag» i publiseringsskjemaet: samme plan som i kalenderen.
   // ledig = ingen video er lagt på dagen. tekst sier hva kalenderen viser der.
+  // egen = dagen er valgt for denne videoen, ide = en annen idé er valgt der (dagen kan fortsatt brukes).
   function dagsplan(antall, videoId) {
     if (!data) return [];
     const um = fasitdager();
@@ -477,7 +478,7 @@ window.studioContent = (() => {
         ledig = eget;
       } else if (vid && vid === videoId) tekst = 'Planlagt for denne videoen';
       else if (key) tekst = 'Idé: ' + navnIde(ideFor(key) || { hook: 'valgt' });
-      return { dag, navn: dato(d), ledig, tekst };
+      return { dag, navn: dato(d), ledig, tekst, egen: !!vid && vid === videoId, ide: !u && st !== 'ok' && !!key && !(vid && vid === videoId) };
     });
   }
   // Varsel på Hjem (Ali 20.12): dager uten video de neste 7 dagene, og fristen for å bestille.
