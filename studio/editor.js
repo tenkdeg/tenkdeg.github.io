@@ -3,6 +3,7 @@
 // Claude-oppgaven lager videoen og legger den inn som en ferdig rad i studio_jobs med
 // filen i den private lagringsbøtta. Panelet kan ikke selv starte noen videoproduksjon.
 window.movieEditor = (() => {
+  const Date = window.NorskDato; // alltid norsk tid, se norsktid.js
   const bucket = "studio";
   let publishTimer,
     publishing = null,
@@ -853,7 +854,7 @@ window.movieEditor = (() => {
     clearTimeout(tegnTimer);
     tegnTimer = setTimeout(() => tegnDesign(generation), 250);
   });
-  // Verdien til datofeltet (lokal tid).
+  // Verdien til datofeltet (norsk tid).
   function feltTid(d) {
     const p = (n) => String(n).padStart(2, "0");
     return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + "T" + p(d.getHours()) + ":" + p(d.getMinutes());
