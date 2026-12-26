@@ -4,6 +4,7 @@
 // studio_idea_feedback, studio_ideer, studio_manus, studio_costs, cost_logs), slik at ingenting
 // ligger åpent på GitHub Pages. Nye idéer og manusutkast skrives av den daglige Claude-oppgaven kl. 07.
 window.studioContent = (() => {
+  const Date = window.NorskDato; // alltid norsk tid, se norsktid.js
   const $ = (id) => document.getElementById(id);
   const tag = (name, text, cls) => {
     const n = document.createElement(name);
