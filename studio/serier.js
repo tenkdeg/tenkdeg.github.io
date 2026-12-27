@@ -75,6 +75,13 @@ window.studioContent = (() => {
     return x;
   }
   const serie = (id) => data.serier.find((s) => s.id === id);
+  // Nyheter er bare en kategori i Studio (Ali 27.12). Idéen sier i «variant» hvilken serie og
+  // spilleliste videoen hører til. De andre seriene er sin egen spilleliste.
+  function hjemme(s, ide) {
+    if (!s.bareStudio) return s;
+    const egen = (navn) => data.serier.find((x) => !x.bareStudio && x.navn === navn);
+    return egen(ide?.variant) || egen(s.standardSpilleliste);
+  }
   // Samme navn overalt (Ali 20.12): tittelen fra publiseringen eller manusforslaget, ellers idéen.
   function navnIde(i) {
     const m = manus[nokkel(i)];
@@ -595,7 +602,8 @@ window.studioContent = (() => {
     felt.maxLength = 2000; // 1 600 talte tegn + lydtagger
     felt.setAttribute('aria-label', 'Manus');
     const info = tag('small');
-    const serieId = key.split(':')[0];
+    const denne = ideFor(key),
+      serieId = denne ? hjemme(serie(denne.serie), denne).id : key.split(':')[0];
     const oppdater = () => {
       const l = lengde(felt.value, serieId);
       info.textContent = l.tekst;
@@ -706,12 +714,12 @@ window.studioContent = (() => {
       headers: { Prefer: 'return=representation' },
       body: JSON.stringify({
         title: tittel,
-        topic: tema[s.id] || 'Fakta',
+        topic: tema[hjemme(s, ide).id] || 'Fakta',
         hook: ide.hook,
         ending: (s.slutt.match(/«[^»]+»/) || [s.slutt])[0],
         publish_title: m.publish_title || null,
         publish_body: m.publish_body || null,
-        publish_playlist: s.navn,
+        publish_playlist: hjemme(s, ide).navn,
         publish_alternativer: m.publish_alternativer || null,
       }),
     }).then((r) => r.json());
@@ -745,7 +753,7 @@ window.studioContent = (() => {
       body: JSON.stringify({ video_id: id }),
     });
     manus[key] = { ...m, video_id: id };
-    videoer[id] = { id, title: tittel, publish_title: m.publish_title || null, publish_playlist: s.navn };
+    videoer[id] = { id, title: tittel, publish_title: m.publish_title || null, publish_playlist: hjemme(s, ide).navn };
     // Databasen kobler fasiten til spørsmålet når begge har video (koble_fasit). Her: samme i minnet.
     const d1 = manus[hoved(key)]?.video_id,
       d2 = manus[hoved(key) + FASIT]?.video_id;
@@ -770,7 +778,7 @@ window.studioContent = (() => {
     const narration = (felt.tekst ?? manus[key]?.narration ?? '').trim();
     const hva = toDelt(ide) ? delNavn(ide) + ': ' : '';
     if (!narration) throw Error(hva + 'Manuset mangler.');
-    const l = lengde(narration, s.id);
+    const l = lengde(narration, hjemme(s, ide).id);
     if (l.sekunder > 180 || [...talt(narration)].length > 1600 || [...narration].length > 2000)
       throw Error(hva + 'Manuset er for langt (maks 180 sek, 1 600 talte tegn og 2 000 tegn med lydtagger).');
     if (iArbeid(manus[key]?.video_id)) throw Error(hva + 'Videoen er allerede bestilt.');
@@ -878,7 +886,8 @@ window.studioContent = (() => {
     a.append(h);
     if (likt) a.append(tag('small', s.navn));
     if (ide.a) a.append(tag('p', 'A: ' + ide.a + ' · B: ' + ide.b));
-    if (ide.variant) a.append(tag('p', 'Variant: ' + ide.variant));
+    if (s.bareStudio) a.append(tag('p', 'Spilleliste: ' + hjemme(s, ide).navn));
+    else if (ide.variant) a.append(tag('p', 'Variant: ' + ide.variant));
     if (ide.fakta) a.append(tag('p', ide.fakta));
     if (ide.inspirasjon) a.append(tag('small', 'Inspirert av: ' + ide.inspirasjon));
     const rad = tag('div', null, 'stem');
@@ -929,10 +938,10 @@ window.studioContent = (() => {
       const urort = alle.filter((x) => !stemmer[nokkel(x)]);
       const d = tag('details');
       d.dataset.serie = s.id;
-      d.open = apne[s.id] ?? !liste.length;
+      d.open = apne[s.id] ?? (urort.length > 0 && !liste.some((x) => x.open)); // første serie med nye idéer
       const andel = Math.round((data.fordeling[s.id] || 0) * 100);
-      d.append(tag('summary', `${s.navn} · ${urort.length} nye idéer · ${andel} % av videoene`));
-      for (const ide of urort.slice(0, VIS_PER_SERIE)) d.append(ideKort(s, ide, false));
+      d.append(tag('summary', `${s.navn} · ${urort.length} nye idéer` + (s.bareStudio ? '' : ` · ${andel} % av videoene`)));
+      for (const ide of urort.slice(0, s.visIdeer || VIS_PER_SERIE)) d.append(ideKort(s, ide, false));
       if (!urort.length) d.append(tag('p', 'Ingen flere idéer i denne serien. Nye kommer ved neste påfyll kl. 07.'));
       liste.push(d);
     }
