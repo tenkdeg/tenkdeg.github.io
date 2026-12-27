@@ -276,6 +276,7 @@ window.movieEditor = (() => {
             ? "venter …"
             : "ikke sendt",
         );
+      else if (r.venter) li.append("i kø, legges i Buffer når det blir plass");
       else if (!r.ok) li.append("feilet (" + r.feil + ")");
       else {
         li.append(
@@ -304,6 +305,8 @@ window.movieEditor = (() => {
   const ute = (order) =>
     order.status === "done" && !!order.publish_at && new Date(order.publish_at) <= new Date();
   // Noen kanaler fikk videoen, andre ikke (f.eks. full Buffer): bare de som mangler sendes på nytt.
+  // Buffer er full: Studio sender videoen selv når det blir plass.
+  const iKo = (order) => order.status === "queued" && order.message.startsWith("I kø");
   const mangler = (order) => order.channels.filter((t) => !order.results?.[t]?.ok);
   const delvis = (order) =>
     order?.status === "failed" && mangler(order).length > 0 && mangler(order).length < order.channels.length;
@@ -346,7 +349,9 @@ window.movieEditor = (() => {
         ? order.share_now || ute(order)
           ? "Publisert"
           : "Planlagt"
-        : "Godkjent";
+        : iKo(order)
+          ? "I kø"
+          : "Godkjent";
     renderPublish(order);
     visPar();
     if (delvis(order)) {
@@ -361,7 +366,7 @@ window.movieEditor = (() => {
         "Publisert " +
         new Date(order.publish_at).toLocaleString("nb-NO", { dateStyle: "short", timeStyle: "short" }) +
         ".";
-    if (["queued", "running"].includes(order.status))
+    if (["queued", "running"].includes(order.status) && !iKo(order))
       publishTimer = setTimeout(async () => {
         try {
           const [next] = await rest("studio_publish?id=eq." + order.id);
@@ -391,7 +396,7 @@ window.movieEditor = (() => {
     if (g !== generation) return;
     // En godkjenning som aldri ble sendt til GitHub (f.eks. nettbrudd), sendes på nytt. Trygt:
     // publiseringen låser raden, så en ekstra start gjør ingenting.
-    if (order?.status === "queued" && !order.message.startsWith("Sendt"))
+    if (order?.status === "queued" && !order.message.startsWith("Sendt") && !iKo(order))
       return trackPublish(
         { ...order, ...(await engine("publish", order.id).catch(() => ({}))) },
         g,
