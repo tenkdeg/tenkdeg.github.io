@@ -276,6 +276,7 @@ window.movieEditor = (() => {
             ? "venter …"
             : "ikke sendt",
         );
+      else if (r.venter) li.append("i kø, legges i Buffer når det blir plass");
       else if (!r.ok) li.append("feilet (" + r.feil + ")");
       else {
         li.append(
@@ -303,6 +304,12 @@ window.movieEditor = (() => {
   // Planlagt tidspunkt har passert: videoen er ute.
   const ute = (order) =>
     order.status === "done" && !!order.publish_at && new Date(order.publish_at) <= new Date();
+  // Noen kanaler fikk videoen, andre ikke (f.eks. full Buffer): bare de som mangler sendes på nytt.
+  // Buffer er full: Studio sender videoen selv når det blir plass.
+  const iKo = (order) => order.status === "queued" && order.message.startsWith("I kø");
+  const mangler = (order) => order.channels.filter((t) => !order.results?.[t]?.ok);
+  const delvis = (order) =>
+    order?.status === "failed" && mangler(order).length > 0 && mangler(order).length < order.channels.length;
   async function trackPublish(order, g) {
     if (g !== generation) return;
     publishing = order;
@@ -342,15 +349,24 @@ window.movieEditor = (() => {
         ? order.share_now || ute(order)
           ? "Publisert"
           : "Planlagt"
-        : "Godkjent";
+        : iKo(order)
+          ? "I kø"
+          : "Godkjent";
     renderPublish(order);
     visPar();
+    if (delvis(order)) {
+      el("publishButton").textContent = "Prøv igjen: " + mangler(order).map((t) => kanalNavn[t]).join(" og ");
+      el("publishButton").disabled = false;
+      // Tittel, tekst og forside er låst til det som alt er sendt. Tiden kan bare endres når den er passert.
+      if (order.publish_at && new Date(order.publish_at) <= new Date(Date.now() + 5 * 60e3))
+        el("publishAt").disabled = false;
+    }
     if (order.status === "done" && ute(order))
       el("publishMessage").textContent =
         "Publisert " +
         new Date(order.publish_at).toLocaleString("nb-NO", { dateStyle: "short", timeStyle: "short" }) +
         ".";
-    if (["queued", "running"].includes(order.status))
+    if (["queued", "running"].includes(order.status) && !iKo(order))
       publishTimer = setTimeout(async () => {
         try {
           const [next] = await rest("studio_publish?id=eq." + order.id);
@@ -380,7 +396,7 @@ window.movieEditor = (() => {
     if (g !== generation) return;
     // En godkjenning som aldri ble sendt til GitHub (f.eks. nettbrudd), sendes på nytt. Trygt:
     // publiseringen låser raden, så en ekstra start gjør ingenting.
-    if (order?.status === "queued" && !order.message.startsWith("Sendt"))
+    if (order?.status === "queued" && !order.message.startsWith("Sendt") && !iKo(order))
       return trackPublish(
         { ...order, ...(await engine("publish", order.id).catch(() => ({}))) },
         g,
@@ -1026,7 +1042,8 @@ window.movieEditor = (() => {
     e.preventDefault();
     const g = generation,
       job = active;
-    if (!job?.mp4_sha256 || publishing) return;
+    const igjen = delvis(publishing) ? publishing : null;
+    if (!job?.mp4_sha256 || (publishing && !igjen)) return;
     const channels = kanalBokser()
       .filter((b) => b.checked)
       .map((b) => b.value);
@@ -1054,8 +1071,10 @@ window.movieEditor = (() => {
               timeStyle: "short",
             })) +
           " til " +
-          channels.map((t) => kanalNavn[t]).join(", ") +
-          "?\n\nTittel: " +
+          (igjen ? mangler(igjen) : channels).map((t) => kanalNavn[t]).join(", ") +
+          "?" +
+          (igjen ? "\n\nKanalene som alt har fått videoen, sendes ikke på nytt." : "") +
+          "\n\nTittel: " +
           title +
           "\nFil: kontrollsum " +
           job.mp4_sha256.slice(0, 12) +
@@ -1066,7 +1085,9 @@ window.movieEditor = (() => {
     lockPublish(true);
     el("publishMessage").textContent = "Lagrer godkjenningen …";
     try {
-      const forside = await lastOppForside();
+      const forside = igjen
+        ? { thumbnail_ms: igjen.thumbnail_ms, cover_path: igjen.cover_path, cover_sha256: igjen.cover_sha256 }
+        : await lastOppForside();
       const [order] = await rest("studio_publish", {
         method: "POST",
         headers: { Prefer: "return=representation" },
@@ -1092,7 +1113,8 @@ window.movieEditor = (() => {
       );
     } catch (err) {
       if (g !== generation) return;
-      lockPublish(false);
+      if (igjen) await trackPublish(igjen, g);
+      else lockPublish(false);
       el("publishMessage").textContent =
         err.message || "Kunne ikke starte publiseringen.";
     }
