@@ -241,7 +241,7 @@ window.movieEditor = (() => {
     await showPublish(job, g);
   }
 
-  // Publisering: Ali godkjenner nøyaktig denne filen (sha256), og den sendes til valgte kanaler via Buffer.
+  // Publisering: Ali godkjenner nøyaktig denne filen (sha256), og den sendes til valgte kanaler (YouTube direkte, resten via Buffer).
   const kanalNavn = {
     youtube: "YouTube",
     tiktok: "TikTok",
@@ -283,7 +283,7 @@ window.movieEditor = (() => {
           order.share_now || ute(order)
             ? r.lenke || ute(order)
               ? "publisert "
-              : "sendt til Buffer "
+              : "sendt "
             : "planlagt ",
         );
         if (r.lenke && /^https:\/\//.test(r.lenke)) {
@@ -833,8 +833,7 @@ window.movieEditor = (() => {
     });
     return { cover_path: sti, cover_sha256: sum };
   }
-  // To videoer samme dag er lov (Ali publiserer da YouTube selv), men Buffer tar bare én
-  // YouTube-post per døgn. Panelet sier fra, så YouTube-haken kan tas bort.
+  // To videoer samme dag er lov. Panelet sier bare fra, så det ikke skjer ved en feil.
   let opptatt = [];
   async function hentOpptatt(jobId) {
     const rader = await rest("studio_publish?status=neq.failed&select=job_id,publish_at,channels,share_now,created_at");
@@ -857,7 +856,7 @@ window.movieEditor = (() => {
       (samme[0].tid <= new Date() ? "publisert" : "planlagt") +
       " " +
       tid.toLocaleDateString("nb-NO", { weekday: "long", day: "numeric", month: "numeric" }) +
-      " Buffer tar bare én YouTube-post per døgn: ta bort YouTube-haken og last opp på YouTube selv, eller velg en annen dag.";
+      ". Det går fint å legge ut begge, men velg gjerne et annet klokkeslett.";
     varsel.hidden = false;
   }
   for (const id of ["publishAt", "pubYoutube"]) el(id).addEventListener("change", sjekkDag);
