@@ -994,6 +994,16 @@ window.studioContent = (() => {
   function studio(d) {
     const regler = tag('ul');
     d.regler.forEach((r) => regler.append(tag('li', r)));
+    // Den redaksjonelle linjen kommer fra brand/redaksjonell-linje.md, samme fil som Claude-oppgavene følger.
+    const linje = (d.redaksjon || []).map(([tittel, punkter]) => {
+      const boks = tag('details');
+      boks.open = tittel === 'Redaksjonelle regler';
+      const ul = tag('ul');
+      punkter.forEach((p) => ul.append(tag('li', p)));
+      boks.append(tag('summary', tittel), ul);
+      return boks;
+    });
+    if (linje.length) linje.unshift(tag('h3', 'Redaksjonell linje'));
     const figur = tag('div', null, 'figur');
     for (const src of d.figur.bilder) {
       const img = tag('img');
@@ -1002,7 +1012,7 @@ window.studioContent = (() => {
       img.loading = 'lazy';
       figur.append(img);
     }
-    $('studioBrand').replaceChildren(tag('h3', 'Faste regler'), regler, tabell(d.profil), tag('h3', 'Figuren'), tag('p', d.figur.tekst), figur);
+    $('studioBrand').replaceChildren(...linje, tag('h3', 'Faste regler'), regler, tabell(d.profil), tag('h3', 'Figuren'), tag('p', d.figur.tekst), figur);
     $('studioChannels').replaceChildren(tabell(d.kanaler, ['Kanal/system', 'Status']));
     $('studioDecisions').replaceChildren(tabell(d.beslutninger, ['Dato', 'Beslutning', 'Av']));
   }
